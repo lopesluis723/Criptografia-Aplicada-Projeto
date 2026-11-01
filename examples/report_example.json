@@ -1,0 +1,16 @@
+{
+  "report_id": "3f1c2a9e-7b4d-4e8a-9c21-5d6f0a1b2c3d",
+  "incident_type": "ddos",
+  "indicators": {
+    "source_prefixes": ["203.0.113.0/24", "2001:db8:abcd::/48"],
+    "source_asns": [64500, 64501],
+    "destination_ports": [53, 123],
+    "protocols": ["udp"]
+  },
+  "observation_period": {
+    "start": "2026-11-20T14:05:00Z",
+    "end": "2026-11-20T14:47:00Z"
+  },
+  "severity": "high",
+  "recommended_mitigation": "rate_limiting"
+}
