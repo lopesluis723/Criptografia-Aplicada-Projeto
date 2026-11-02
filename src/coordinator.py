@@ -12,15 +12,21 @@ from src import crypto_utils as cu
 
 class Coordinator:
     def __init__(self):
-        # chave RSA usada para a assinatura cega dos pseudónimos
-        self.blind_sk, self.blind_pk = cu.new_rsa_keypair()
-
         # member_id -> {"rsa_pk": ..., "sign_pk": ..., "active": True/False}
         self.members = {}
 
         self.epoch = 0
         # epoch -> chave AES-256 dessa época
         self.epoch_keys = {0: cu.new_aes_key()}
+
+        # epoch -> par RSA para a assinatura cega dos pseudónimos DESSA época.
+        # Uma chave diferente por época: um certificado de uma época não serve
+        # para outra (o Coordinator não vê a época escrita dentro do envelope cego).
+        self.blind_keys = {0: cu.new_rsa_keypair()}
+
+    def blind_pk(self, epoch: int):
+        """Chave pública da assinatura cega de uma época (para os membros verificarem)."""
+        return self.blind_keys[epoch][1]
 
         # (member_id, epoch) já pediu pseudónimo?  -> impede pedir dois
         self.pseudonyms_issued = set()
@@ -46,10 +52,15 @@ class Coordinator:
     def is_active(self, member_id: str) -> bool:
         raise NotImplementedError
 
+    def get_sign_pk(self, member_id: str):
+        """Chave pública de IDENTIDADE de um membro (o Arbiter usa-a nas disputas)."""
+        raise NotImplementedError
+
     # ------------------------------------------------------------- épocas
     def new_epoch(self) -> int:
-        """Incrementa a época e gera uma chave AES nova para ela."""
+        """Incrementa a época e gera uma chave AES nova e um par RSA (assinatura cega) novo."""
         # TODO: self.epoch += 1 ; self.epoch_keys[self.epoch] = cu.new_aes_key()
+        #       self.blind_keys[self.epoch] = cu.new_rsa_keypair()
         raise NotImplementedError
 
     def get_epoch_key(self, member_id: str, epoch: int) -> bytes:
@@ -71,6 +82,8 @@ class Coordinator:
 
         - recusar se o membro estiver revogado
         - recusar se (member_id, epoch) já estiver em self.pseudonyms_issued
+        - só assinar para a época ATUAL, com a chave dessa época
         """
-        # TODO: verificações ; registar ; return cu.blind_sign(self.blind_sk, blinded)
+        # TODO: verificações ; registar ;
+        #       return cu.blind_sign(self.blind_keys[epoch][0], blinded)
         raise NotImplementedError

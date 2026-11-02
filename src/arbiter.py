@@ -13,13 +13,23 @@ class Arbiter:
         self.sk, self.pk = cu.new_rsa_keypair()
         self.disputes = []  # histórico: (report_id, motivo, resultado)
 
-    def resolve_dispute(self, envelope: dict, report_plaintext: dict, coordinator, reason: str) -> dict:
+    def resolve_dispute(self, seq: int, epoch_key: bytes, broker, coordinator, reason: str) -> dict:
         """Revela o autor de UM relatório.
 
-        1. decifrar identity_escrow com self.sk (cu.hybrid_decrypt)
-        2. obter member_id e a assinatura de longo prazo
-        3. verificar essa assinatura com a sign_pk do membro (está no Coordinator)
-           -> se for válida, o membro não pode negar a autoria (não-repúdio)
-        4. guardar em self.disputes e devolver {"report_id", "member_id", "valid": True/False}
+        seq       -> número do envelope em disputa no Broker
+        epoch_key -> chave do grupo da época do envelope, entregue por quem abre a
+                     disputa (o Arbiter não é membro, não tem as chaves do grupo)
+
+        1. ir buscar o envelope ao Broker (broker.get(seq)), em vez de confiar no
+           conteúdo que o queixoso diz que lá está
+        2. decifrar o envelope com epoch_key -> relatório + identity_escrow
+        3. decifrar identity_escrow com self.sk (cu.hybrid_decrypt)
+           -> member_id + assinatura feita com a chave de IDENTIDADE do autor
+        4. verificar essa assinatura sobre sha256(relatório) com
+           coordinator.get_sign_pk(member_id)
+           -> válida: o autor não pode negar (não-repúdio)
+           -> inválida ou escrow ilegível: relatório declarado inválido
+        5. guardar em self.disputes e devolver
+           {"report_id", "member_id" (ou None), "valid": True/False}
         """
         raise NotImplementedError

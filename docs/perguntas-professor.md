@@ -1,5 +1,8 @@
 # Perguntas para o professor
 
-1. Podemos usar só a biblioteca `cryptography`, ou quer outras bibliotecas?
-2. Pode ser tudo a correr no mesmo programa (uma simulação com várias classes), ou quer servidores a sério a comunicar pela rede?
-3. A interface pode ser só linha de comandos?
+1. Pode ser tudo a correr no mesmo programa (uma simulação em que as classes chamam os métodos umas das outras), ou quer servidores separados a comunicar pela rede (com TLS)?
+
+## Já decidido
+- Biblioteca: principalmente a `cryptography` (é a que o professor usa nas aulas e está bem documentada).
+- Interface: linha de comandos (a estética não é avaliada).
+- O código tem de ser simples, para todos o conseguirem explicar na discussão.

@@ -35,7 +35,7 @@ def main():
     print("Corroborações vistas pelo Campus-C:", isp_c.confidence(report["report_id"]))
 
     # 5. Campus-C acha que o relatório é falso e abre uma disputa
-    result = isp_c.open_dispute(arbiter, broker, report["report_id"], "tráfego legítimo")
+    result = isp_c.open_dispute(arbiter, broker, coordinator, report["report_id"], "tráfego legítimo")
     print("Resultado da disputa:", result)
 
     # 6. ISP-B é revogado e deixa de conseguir ler relatórios novos

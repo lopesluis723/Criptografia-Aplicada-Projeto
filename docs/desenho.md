@@ -8,7 +8,7 @@ Só usamos a biblioteca `cryptography` e matéria das aulas. As funções estão
 
 | Classe | Faz o quê | Chaves |
 |---|---|---|
-| `Coordinator` | Regista e revoga membros, muda de época, distribui a chave de grupo, assina pseudónimos às cegas | RSA (assinatura cega) |
+| `Coordinator` | Regista e revoga membros, muda de época, distribui a chave de grupo, assina pseudónimos às cegas | RSA (assinatura cega), **um par por época** |
 | `Member` | Publica, corrobora, lê, abre disputas | RSA (receber chaves), Ed25519 de longo prazo (identidade), Ed25519 por época (pseudónimo) |
 | `Broker` | Guarda todos os envelopes e entrega-os a quem pedir | nenhuma |
 | `TSA` | Assina (hash, hora, n.º de série) | Ed25519 |
@@ -23,7 +23,8 @@ O Coordinator tem uma chave AES-256 por época. Envia-a a cada membro cifrada co
 Em cada época, cada membro gera um par Ed25519 (o pseudónimo) e o Coordinator assina-o com **assinatura cega RSA**. Assim:
 - quem recebe sabe que o pseudónimo é de um membro válido (assinatura do Coordinator);
 - o Coordinator não sabe que pseudónimo é de quem (não viu o que assinou);
-- cada membro só recebe um pseudónimo por época.
+- cada membro só recebe um pseudónimo por época (o Coordinator não sabe O QUE assina, mas sabe QUEM pede e só aceita um pedido por membro por época);
+- o Coordinator usa um par RSA **diferente em cada época**: como não vê o conteúdo cegado, não consegue confirmar a época escrita lá dentro, por isso é a chave que "carimba" a época. Um certificado de uma época não serve para outra.
 
 **3. Identidade cifrada para o Arbiter (accountability)**
 Cada relatório leva um campo `identity_escrow` = identidade do autor + assinatura com a sua chave de **longo prazo**, tudo cifrado com a chave pública do Arbiter (cifra híbrida). Numa disputa, só o Arbiter decifra. Como o autor assinou com a sua chave, não pode negar.

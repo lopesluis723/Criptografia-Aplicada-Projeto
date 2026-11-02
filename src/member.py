@@ -23,7 +23,10 @@ class Member:
         self.pseudonyms = {}   # epoch -> {"sk": ..., "pk": ..., "cert": int}
 
         self.last_seq = 0      # última mensagem lida do Broker (para quem esteve offline)
-        self.seen_reports = {}         # report_id -> relatório já validado
+        # report_id -> {"report": ..., "pseudonym": pk do autor, "seq": n, "epoch": e}
+        # (a máscara do autor serve para rejeitar autocorroborações; o seq e a época
+        #  servem para abrir disputas)
+        self.seen_reports = {}
         self.corroborations = {}       # report_id -> set(pseudónimos que corroboraram)
 
     # --------------------------------------------------------------- entrada
@@ -42,9 +45,9 @@ class Member:
 
         1. gerar par Ed25519 (o pseudónimo)
         2. msg = epoch + bytes da chave pública
-        3. blinded, r = cu.blind(coordinator.blind_pk, msg)
+        3. blinded, r = cu.blind(coordinator.blind_pk(epoch), msg)
         4. s' = coordinator.sign_pseudonym(...)
-        5. cert = cu.unblind(coordinator.blind_pk, s', r)
+        5. cert = cu.unblind(coordinator.blind_pk(epoch), s', r)
         """
         raise NotImplementedError
 
@@ -79,7 +82,8 @@ class Member:
 
         Para cada envelope:
         - timestamp da TSA válido?
-        - certificado cego do pseudónimo válido (cu.blind_verify)?
+        - certificado cego do pseudónimo válido com a chave DA ÉPOCA do envelope
+          (cu.blind_verify(coordinator.blind_pk(epoch), ...))?
         - assinatura do pseudónimo válida?
         - decifra com a chave da época? (se não tiver a chave -> foi revogado)
         - relatório: report_id ainda não visto? (anti-replay) validate_report?
@@ -94,6 +98,10 @@ class Member:
         raise NotImplementedError
 
     # ------------------------------------------------------------- disputas
-    def open_dispute(self, arbiter, broker, report_id: str, reason: str):
-        """Pede ao Arbiter para revelar o autor de um relatório."""
+    def open_dispute(self, arbiter, broker, coordinator, report_id: str, reason: str):
+        """Pede ao Arbiter para revelar o autor de um relatório.
+
+        Encontra o seq do envelope desse report_id e chama
+        arbiter.resolve_dispute(seq, chave_da_época_do_envelope, broker, coordinator, reason).
+        """
         raise NotImplementedError
