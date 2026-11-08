@@ -12,13 +12,28 @@ class Broker:
 
     def publish(self, envelope: dict) -> int:
         """Guarda um envelope e devolve o seu número de sequência."""
-        # TODO: rejeitar envelopes exatamente iguais aos já guardados (replay simples)
-        raise NotImplementedError
+        # o mesmo envelope duas vezes é um replay: rejeitar
+        if envelope in self.log:
+            raise ValueError("envelope repetido (replay)")
+        self.log.append(envelope)
+        return len(self.log)  # 1.º envelope = 1, 2.º = 2, ...
 
     def fetch(self, since: int = 0) -> list:
-        """Devolve [(seq, envelope)] de todos os envelopes com seq > since."""
-        raise NotImplementedError
+        """Devolve [(seq, envelope)] de todos os envelopes com seq > since.
+
+        Um membro que leu até ao n.º 5 e esteve offline pede fetch(5)
+        e recebe só os que perdeu (6, 7, ...).
+        """
+        resultado = []
+        numero = 1
+        for envelope in self.log:
+            if numero > since:
+                resultado.append((numero, envelope))
+            numero = numero + 1
+        return resultado
 
     def get(self, seq: int) -> dict:
         """Devolve um envelope pelo número (usado pelo Arbiter numa disputa)."""
-        raise NotImplementedError
+        if not 1 <= seq <= len(self.log):
+            raise KeyError(f"não existe envelope n.º {seq}")
+        return self.log[seq - 1]
