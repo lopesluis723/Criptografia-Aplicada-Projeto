@@ -1,0 +1,172 @@
+import json
+import unittest
+
+from src.broker import Broker
+from src.coordinator import Coordinator
+from src.envelope import envelope_hash
+from src.member import Member
+from src.report import new_report_id
+from src.tsa import TSA
+
+
+def novo_relatorio() -> dict:
+    with open("examples/report_example.json", encoding="utf-8") as f:
+        report = json.load(f)
+    report["report_id"] = new_report_id()
+    return report
+
+
+class Base(unittest.TestCase):
+    """Federação pequena: Coordinator, Broker, TSA e dois membros já registados."""
+
+    def setUp(self):
+        self.broker, self.tsa = Broker(), TSA()
+        self.fc = Coordinator(self.tsa)
+        self.isp_a, self.isp_b = Member("ISP-A"), Member("ISP-B")
+        self.isp_a.join(self.fc)
+        self.isp_b.join(self.fc)
+
+    def publicar(self, membro=None, report=None):
+        membro = membro or self.isp_a
+        report = report or novo_relatorio()
+        epoch = membro.sync_epoch(self.fc)        # saber a época atual antes de publicar
+        return membro.publish_report(report, epoch, self.tsa, self.broker, None)
+
+    def ler(self, membro=None):
+        return (membro or self.isp_b).fetch(self.broker, self.fc, self.tsa)
+
+
+class TestEntrar(Base):
+    def test_join_regista_e_recebe_chave(self):
+        self.assertTrue(self.fc.is_active("ISP-A"))
+        self.assertEqual(self.isp_a.epoch_keys[0], self.fc.epoch_keys[0])
+
+    def test_membro_ativo_recebe_chave_da_epoca_nova(self):
+        self.fc.new_epoch()
+        self.isp_a.update_epoch_key(self.fc, 1)
+        self.assertEqual(self.isp_a.epoch_keys[1], self.fc.epoch_keys[1])
+
+    def test_sync_epoch_apanha_a_epoca_nova(self):
+        self.fc.revoke_member("ISP-B")            # muda para a época 1
+        self.assertEqual(self.isp_a.sync_epoch(self.fc), 1)
+        self.assertIn(1, self.isp_a.epoch_keys)
+        with self.assertRaises(PermissionError):  # o revogado não consegue
+            self.isp_b.sync_epoch(self.fc)
+
+    def test_revogado_nao_recebe_chave_nova_mas_fica_com_a_antiga(self):
+        self.fc.revoke_member("ISP-A")
+        with self.assertRaises(PermissionError):
+            self.isp_a.update_epoch_key(self.fc, 1)
+        self.assertNotIn(1, self.isp_a.epoch_keys)
+        self.assertIn(0, self.isp_a.epoch_keys)   # a antiga não se lhe pode tirar
+
+
+class TestPublicar(Base):
+    def test_envelope_tem_carimbo_valido(self):
+        self.publicar()
+        envelope = self.broker.get(1)
+        self.assertTrue(self.tsa.verify_token(envelope["timestamp"], envelope_hash(envelope)))
+
+    def test_relatorio_invalido_nao_e_publicado(self):
+        report = novo_relatorio()
+        report["severity"] = "enorme"
+        with self.assertRaises(ValueError):
+            self.publicar(report=report)
+        self.assertEqual(self.broker.fetch(0), [])
+
+    def test_broker_nao_consegue_ler(self):
+        report = novo_relatorio()
+        self.publicar(report=report)
+        envelope = self.broker.get(1)
+        self.assertNotIn("content", envelope)                      # nada em claro
+        guardado = json.dumps({k: str(v) for k, v in envelope.items()})
+        self.assertNotIn(report["report_id"], guardado)
+        self.assertNotIn("203.0.113.0/24", guardado)
+
+    def test_revogado_nao_publica_na_epoca_nova(self):
+        self.fc.revoke_member("ISP-A")
+        with self.assertRaises(PermissionError):
+            self.isp_a.publish_report(novo_relatorio(), 1, self.tsa, self.broker, None)
+
+
+class TestLer(Base):
+    def test_ler_relatorio(self):
+        rid = self.publicar()
+        lidas = self.ler()
+        self.assertEqual(len(lidas), 1)
+        self.assertEqual(lidas[0]["report"]["report_id"], rid)
+        self.assertIn(rid, self.isp_b.seen_reports)
+
+    def test_nao_le_duas_vezes_o_mesmo(self):
+        self.publicar()
+        self.ler()
+        self.assertEqual(self.ler(), [])
+
+    def test_membro_que_esteve_offline(self):
+        self.publicar()
+        self.ler()               # leu o 1.º
+        self.publicar()          # ISP-B está offline
+        self.publicar()
+        self.assertEqual([m["seq"] for m in self.ler()], [2, 3])  # só o que perdeu
+
+    def test_offline_durante_mudanca_de_epoca(self):
+        self.fc.new_epoch()      # o ISP-B não deu por isto (estava offline)
+        self.publicar()          # o ISP-A faz sync_epoch e publica na época 1
+        self.assertEqual(len(self.ler()), 1)   # o ISP-B pede a chave sozinho
+
+    def test_envelope_alterado_no_broker_e_rejeitado(self):
+        self.publicar()
+        self.broker.log[0]["epoch"] = 7          # o Broker muda o cabeçalho
+        self.assertEqual(self.ler(), [])
+        self.assertEqual(self.isp_b.rejected[0][1], "carimbo da TSA inválido")
+
+    def test_alterado_e_recarimbado_e_rejeitado(self):
+        # o atacante muda um byte do ciphertext e pede um carimbo NOVO à TSA
+        self.publicar()
+        env = self.broker.log[0]
+        env["ciphertext"] = bytes([env["ciphertext"][0] ^ 1]) + env["ciphertext"][1:]
+        env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
+        self.assertEqual(self.ler(), [])
+        self.assertEqual(self.isp_b.rejected[0][1], "não decifra (alterado ou chave errada)")
+
+    def test_mudar_o_tipo_no_cabecalho_e_rejeitado(self):
+        # o cabeçalho é AAD: mudar o "type" faz a decifragem falhar
+        self.publicar()
+        env = self.broker.log[0]
+        env["type"] = "corroboration"
+        env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
+        self.assertEqual(self.ler(), [])
+        self.assertEqual(self.isp_b.rejected[0][1], "não decifra (alterado ou chave errada)")
+
+    def test_replay_com_carimbo_novo_e_rejeitado(self):
+        report = novo_relatorio()
+        self.publicar(report=report)
+        self.publicar(report=report)   # o mesmo relatório outra vez (carimbo novo)
+        self.assertEqual(len(self.ler()), 1)
+        self.assertEqual(self.isp_b.rejected[0], (2, "report_id repetido (replay)"))
+
+    def test_revogado_nao_le_relatorios_novos(self):
+        self.publicar()                # época 0: o ISP-B lê
+        self.fc.revoke_member("ISP-B")
+        self.publicar()                # época 1: o ISP-B já não tem a chave
+        lidas = self.ler()
+        self.assertEqual([m["seq"] for m in lidas], [1])
+        self.assertEqual(self.isp_b.rejected[0], (2, "sem chave da época 1"))
+
+
+    def test_revogado_nao_publica_com_a_chave_antiga(self):
+        self.fc.revoke_member("ISP-A")
+        # o ISP-A ainda tem a chave da época 0 e tenta publicar com ela
+        self.isp_a.publish_report(novo_relatorio(), 0, self.tsa, self.broker, None)
+        self.assertEqual(self.ler(), [])
+        self.assertEqual(self.isp_b.rejected[0], (1, "época 0 já tinha acabado"))
+
+    def test_relatorio_antigo_lido_depois_da_mudanca_de_epoca(self):
+        # publicado na época 0 ANTES da revogação: continua válido para quem lê tarde
+        self.publicar()
+        self.fc.revoke_member("ISP-A")
+        self.assertEqual(len(self.ler()), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

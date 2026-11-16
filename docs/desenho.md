@@ -2,6 +2,8 @@
 
 Só usamos a biblioteca `cryptography` e matéria das aulas. As funções estão em `src/crypto_utils.py`.
 
+O **Broker vai ser o Kafka** em modo *vanilla* (indicação do professor): o Kafka guarda e entrega os envelopes e toda a segurança vem da nossa criptografia. Estado e contexto completo em [`../CONTEXTO.md`](../CONTEXTO.md).
+
 ## Entidades
 
 ![Arquitetura](img/arquitetura.png)
@@ -18,6 +20,11 @@ Só usamos a biblioteca `cryptography` e matéria das aulas. As funções estão
 
 **1. Chave de grupo por época (confidencialidade + revogação)**
 O Coordinator tem uma chave AES-256 por época. Envia-a a cada membro cifrada com a chave RSA desse membro. Os relatórios vão cifrados com AES-GCM com essa chave. Quando alguém é revogado, muda de época: chave nova, que o revogado não recebe.
+O cabeçalho (`type`, `epoch`) vai em claro, porque é preciso para escolher a chave, mas entra como **AAD** no AES-GCM: se for alterado, a decifragem falha.
+Um membro só recebe as chaves das épocas entre a sua entrada e a atual. Antes de publicar chama `sync_epoch` (pergunta a época atual); ao ler, pede sozinho a chave de uma época que não tenha (membros offline).
+
+**1b. Fim de época marcado na TSA (revogado não publica com a chave antiga)**
+O revogado continua a ter a chave antiga e podia publicar envelopes "da época antiga". Por isso, ao mudar de época, o Coordinator pede um carimbo à TSA e guarda o n.º de série. Um envelope da época `e` com n.º de série **maior** do que o início da época `e+1` foi carimbado depois de a época acabar e é rejeitado.
 
 **2. Pseudónimo por época (anonimato + autenticidade)**
 Em cada época, cada membro gera um par Ed25519 (o pseudónimo) e o Coordinator assina-o com **assinatura cega RSA**. Assim:
@@ -40,18 +47,20 @@ São assinadas com o pseudónimo e não levam `identity_escrow` (corroboradores 
 ## Formato do envelope (o que vai para o Broker)
 ```python
 {
-    "type": "report",                    # ou "corroboration"
-    "epoch": 3,
-    "nonce": ...,                        # AES-GCM
-    "ciphertext": ...,                   # AES-GCM(K_época, conteúdo, aad = type + epoch)
-    "pseudonym_pk": ...,                 # 32 bytes Ed25519
-    "pseudonym_cert": ...,               # assinatura cega do Coordinator
-    "signature": ...,                    # assinatura do pseudónimo sobre tudo o que está acima
+    "type": "report",                    # ou "corroboration"   } cabeçalho: em claro,
+    "epoch": 3,                          #                      } é o AAD do AES-GCM
+    "nonce": ...,                        # AES-GCM (12 bytes)
+    "ciphertext": ...,                   # AES-GCM(K_época, conteúdo, aad = cabeçalho)
+    "pseudonym_pk": ...,                 # (fase 4) 32 bytes Ed25519
+    "pseudonym_cert": ...,               # (fase 4) assinatura cega do Coordinator
+    "signature": ...,                    # (fase 4) assinatura do pseudónimo sobre tudo o que está acima
     "timestamp": {"hash", "time", "serial", "signature"},   # token da TSA
 }
 ```
+O `timestamp` é calculado sobre o hash do envelope **sem** o próprio `timestamp` (`src/envelope.py`).
+
 Conteúdo do `ciphertext`:
-- **relatório:** `{"report": <JSON do enunciado>, "identity_escrow": <cifrado para o Arbiter>}`
+- **relatório:** `{"report": <JSON do enunciado>, "identity_escrow": <cifrado para o Arbiter>}` (o escrow entra na fase 4)
 - **corroboração:** `{"report_id": ..., "corroboration_id": ...}`
 
 ## Requisito → mecanismo → alternativa
@@ -65,7 +74,9 @@ Conteúdo do `ciphertext`:
 | Integridade | AES-GCM + assinatura Ed25519 | Hash simples | Um atacante altera e recalcula o hash (aula 05) |
 | Timestamping | TSA com n.º de série crescente | Hora escrita pelo próprio membro | O membro podia mentir |
 | Accountability | Identidade + assinatura de longo prazo cifradas para o Arbiter | Coordinator guarda a ligação pseudónimo → membro | O Coordinator (curioso) passava a saber tudo |
-| Revogação | Nova época e nova chave | Lista de revogados verificada por todos | O revogado continuaria a ler com a chave antiga |
+| Revogação | Nova época e nova chave + fim de época marcado na TSA | Lista de revogados verificada por todos | O revogado continuaria a ler com a chave antiga, e com pseudónimos não se sabe quem é o autor |
+| Integridade do cabeçalho | Cabeçalho como AAD do AES-GCM | Cifrar também o cabeçalho / assiná-lo à parte | Cifrado: não se sabia que chave usar; assinatura à parte: mais trabalho para o mesmo |
+| Mudança de época | *Pull*: o membro pergunta ao Coordinator (`sync_epoch`) | *Push*: o Coordinator publica um aviso no Kafka | Mais simples; quem esteve offline apanha a época nova ao ler |
 | Unlinkability | **Por época** (mesmo pseudónimo durante a época) | Pseudónimo novo por mensagem | Não daria para detetar corroborações duplicadas |
 
 ## Unlinkability escolhida: por época
@@ -74,7 +85,9 @@ Conteúdo do `ciphertext`:
 - Risco residual: se o Arbiter revelar o autor de um relatório, os outros membros podem ligar a identidade aos outros relatórios desse pseudónimo **na mesma época**. Para reduzir isto, as épocas devem ser curtas (ex.: uma por dia).
 
 ## Riscos e limitações (para discutir no relatório)
-- **Endereço IP:** o Broker vê o IP de quem publica. Solução a discutir: ligar via Tor.
+- **Endereço IP:** o Broker (Kafka) vê o IP de quem publica. Solução a discutir: ligar via Tor (o professor: "Tor só se for real"; senão basta discutir). Alternativa: rede de mistura (mixnet).
 - **Escrow falso:** um membro malicioso pode pôr lixo no `identity_escrow`. Só se descobre numa disputa (aí o relatório é tratado como inválido).
-- **Membro revogado** pode divulgar relatórios antigos que já leu (inevitável).
+- **Membro revogado** pode divulgar relatórios antigos que já leu (inevitável), e pode publicar um envelope que tenha carimbado ANTES de ser revogado.
+- **Duplicados:** um membro pode publicar o mesmo conteúdo com outro `report_id` (não é replay). Fica visível (mesmo pseudónimo na época) e pode ser disputado.
+- A criptografia não garante que o conteúdo é **verdadeiro**: as corroborações e as disputas tratam disso.
 - Servidores honest-but-curious: se o Coordinator e o Arbiter se juntassem, saberiam mais (fora do âmbito).

@@ -1,15 +1,17 @@
 # Calendário do Projeto de Criptografia Aplicada
 
+> Contexto completo e estado atual: [`CONTEXTO.md`](CONTEXTO.md).
+
 Em cada bloco: o que fazer e o que tem de estar pronto no fim. Os ficheiros indicados estão em `src/`.
 
 ---
 
-## 2 nov – 8 nov · Preparação
+## 2 nov – 8 nov · Preparação — FEITO
 
 **Fazer:**
 
 - Ler o enunciado e o `docs/desenho.md`.
-- Levar as 3 perguntas de `docs/perguntas-professor.md` ao professor.
+- Levar as perguntas de `docs/perguntas-professor.md` ao professor (respondidas nas aulas).
 - Criar o repositório no GitHub com esta estrutura e todos conseguirem correr os testes.
 - Ler `crypto_utils.py` e a documentação da `cryptography` (AES-GCM, RSA, Ed25519).
 
@@ -17,24 +19,27 @@ Em cada bloco: o que fazer e o que tem de estar pronto no fim. Os ficheiros indi
 
 ---
 
-## 9 nov – 15 nov · Broker e TSA
+## 9 nov – 15 nov · Broker e TSA — FEITO (acabado a 16 nov)
 
 **Fazer:**
 
 - `broker.py`: `publish`, `fetch`, `get`.
 - `tsa.py`: `timestamp`, `verify_token`.
+- `envelope.py`: `envelope_hash` (o hash que a TSA carimba).
+- `member.py`: `publish_report` e `fetch` em claro.
 - No `main.py`, publicar um relatório **ainda em claro** com timestamp e lê-lo do outro lado.
 
 ✅ **Pronto até 15 nov:** um membro publica, os outros leem (incluindo quem "estava offline", com `fetch(since)`).
 
 ---
 
-## 16 nov – 22 nov · Coordinator e confidencialidade
+## 16 nov – 22 nov · Coordinator e confidencialidade — FEITO (acabado a 16 nov)
 
 **Fazer:**
 
 - `coordinator.py`: `register_member`, `is_active`, `new_epoch`, `get_epoch_key`, `revoke_member`.
-- `member.py`: `join`, `update_epoch_key`.
+- `member.py`: `join`, `update_epoch_key`, `sync_epoch`.
+- Marcar o início de cada época na TSA, para um revogado não publicar com a chave antiga.
 - Relatórios passam a ir **cifrados com AES-GCM** com a chave da época.
 
 ✅ **Pronto até 22 nov:** só membros ativos leem; o Broker não lê; um revogado deixa de ler relatórios novos.
@@ -67,7 +72,14 @@ Em cada bloco: o que fazer e o que tem de estar pronto no fim. Os ficheiros indi
 
 ---
 
-## 14 dez – 23 dez · Interface e testes de ataque
+## 14 dez – 23 dez · Kafka, programas separados, interface e testes de ataque
+
+**Novo (o professor disse nas aulas):**
+
+- Pôr o **Kafka** a correr (Docker) e criar um `KafkaBroker` com os mesmos métodos do `Broker` (`publish`, `fetch`, `get`), convertendo os envelopes em bytes. O Kafka não rejeita envelopes repetidos (quem o apanha é o membro, pelo `report_id`).
+- Se o professor confirmar: o Coordinator, a TSA e o Arbiter como programas separados (por exemplo com `xmlrpc`). A criptografia não muda.
+- Tirar prints do Kafka e dos vários terminais para o relatório.
+
 
 **Fazer:**
 
@@ -98,7 +110,7 @@ Folga, ou só pequenas correções.
   1. Introdução e arquitetura
   2. Um subcapítulo por requisito: mecanismo + justificação + alternativa
   3. Nível de unlinkability e riscos
-  4. Endereço IP (metadados de rede)
+  4. Endereço IP (metadados de rede): o Tor ou só a discussão (o professor: "Tor só se for real")
   5. Testes e limitações
   6. Conclusão
 - Comentar o código e completar o README.

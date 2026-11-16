@@ -11,8 +11,13 @@ from src import crypto_utils as cu
 
 
 class Coordinator:
-    def __init__(self):
-        # member_id -> {"rsa_pk": ..., "sign_pk": ..., "active": True/False}
+    def __init__(self, tsa):
+        # a TSA serve para marcar o INÍCIO de cada época (ver new_epoch)
+        self.tsa = tsa
+        # epoch -> n.º de série da TSA no momento em que essa época começou
+        self.epoch_start_serial = {}
+
+        # member_id -> {"rsa_pk": ..., "sign_pk": ..., "active": True/False, "joined_epoch": n}
         self.members = {}
 
         self.epoch = 0
@@ -24,12 +29,12 @@ class Coordinator:
         # para outra (o Coordinator não vê a época escrita dentro do envelope cego).
         self.blind_keys = {0: cu.new_rsa_keypair()}
 
+        # (member_id, epoch) já pediu pseudónimo?  -> impede pedir dois
+        self.pseudonyms_issued = set()
+
     def blind_pk(self, epoch: int):
         """Chave pública da assinatura cega de uma época (para os membros verificarem)."""
         return self.blind_keys[epoch][1]
-
-        # (member_id, epoch) já pediu pseudónimo?  -> impede pedir dois
-        self.pseudonyms_issued = set()
 
     # ------------------------------------------------------------ membros
     def register_member(self, member_id: str, rsa_pk, sign_pk) -> None:
@@ -38,30 +43,51 @@ class Coordinator:
         rsa_pk  -> chave pública RSA do membro, para lhe enviar a chave de grupo
         sign_pk -> chave pública Ed25519 de longo prazo (identidade do membro)
         """
-        # TODO: guardar em self.members com "active": True
-        raise NotImplementedError
+        if member_id in self.members:
+            raise ValueError(f"o membro {member_id} já está registado")
+        self.members[member_id] = {
+            "rsa_pk": rsa_pk,
+            "sign_pk": sign_pk,
+            "active": True,
+            "joined_epoch": self.epoch,  # só recebe chaves a partir desta época
+        }
 
     def revoke_member(self, member_id: str) -> None:
         """Revoga um membro: marca-o como inativo e muda de época.
 
         Ao mudar de época gera-se uma chave nova que o revogado nunca vai receber.
         """
-        # TODO: active = False ; self.new_epoch()
-        raise NotImplementedError
+        if not self.is_active(member_id):
+            raise ValueError(f"o membro {member_id} não existe ou já está revogado")
+        self.members[member_id]["active"] = False
+        self.new_epoch()  # chave nova, que o revogado nunca vai receber
 
     def is_active(self, member_id: str) -> bool:
-        raise NotImplementedError
+        """True se o membro existe e não foi revogado."""
+        return member_id in self.members and self.members[member_id]["active"]
 
     def get_sign_pk(self, member_id: str):
         """Chave pública de IDENTIDADE de um membro (o Arbiter usa-a nas disputas)."""
-        raise NotImplementedError
+        # também para revogados: um revogado continua responsável pelo que publicou
+        return self.members[member_id]["sign_pk"]
 
     # ------------------------------------------------------------- épocas
     def new_epoch(self) -> int:
         """Incrementa a época e gera uma chave AES nova e um par RSA (assinatura cega) novo."""
-        # TODO: self.epoch += 1 ; self.epoch_keys[self.epoch] = cu.new_aes_key()
-        #       self.blind_keys[self.epoch] = cu.new_rsa_keypair()
-        raise NotImplementedError
+        self.epoch += 1
+        self.epoch_keys[self.epoch] = cu.new_aes_key()         # chave do grupo nova
+        self.blind_keys[self.epoch] = cu.new_rsa_keypair()     # par RSA cego novo
+
+        # pedir um carimbo à TSA: o n.º de série marca o fim da época anterior.
+        # Um envelope da época anterior carimbado DEPOIS disto é de um revogado
+        # (ou de alguém que tenta enganar) e é rejeitado pelos membros.
+        token = self.tsa.timestamp(cu.sha256(f"início da época {self.epoch}".encode()))
+        self.epoch_start_serial[self.epoch] = token["serial"]
+        return self.epoch
+
+    def epoch_end_serial(self, epoch: int):
+        """N.º de série da TSA a partir do qual a época `epoch` já acabou (None se é a atual)."""
+        return self.epoch_start_serial.get(epoch + 1)
 
     def get_epoch_key(self, member_id: str, epoch: int) -> bytes:
         """Devolve a chave da época CIFRADA com a chave RSA do membro.
@@ -70,8 +96,13 @@ class Coordinator:
         - membros que estiveram offline podem pedir épocas antigas
           (mas só épocas em que ainda eram ativos)
         """
-        # TODO: verificar is_active ; return cu.rsa_encrypt(rsa_pk, self.epoch_keys[epoch])
-        raise NotImplementedError
+        if not self.is_active(member_id):
+            raise PermissionError(f"{member_id} não existe ou está revogado")
+        membro = self.members[member_id]
+        if not membro["joined_epoch"] <= epoch <= self.epoch:
+            raise PermissionError(f"{member_id} não tem direito à época {epoch}")
+        # cifrada com a chave pública do membro: só ele a consegue abrir
+        return cu.rsa_encrypt(membro["rsa_pk"], self.epoch_keys[epoch])
 
     # --------------------------------------------------------- pseudónimos
     def sign_pseudonym(self, member_id: str, epoch: int, blinded: int) -> int:

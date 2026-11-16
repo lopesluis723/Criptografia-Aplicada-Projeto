@@ -15,7 +15,8 @@ from src.tsa import TSA
 
 def main():
     # 1. servidores
-    coordinator, broker, tsa, arbiter = Coordinator(), Broker(), TSA(), Arbiter()
+    tsa = TSA()
+    coordinator, broker, arbiter = Coordinator(tsa), Broker(), Arbiter()
 
     # 2. membros entram na federação
     isp_a, isp_b, isp_c = Member("ISP-A"), Member("ISP-B"), Member("Campus-C")
@@ -26,11 +27,11 @@ def main():
     with open("examples/report_example.json", encoding="utf-8") as f:
         report = json.load(f)
     report["report_id"] = new_report_id()
-    isp_a.publish_report(report, coordinator.epoch, tsa, broker, arbiter.pk)
+    isp_a.publish_report(report, isp_a.sync_epoch(coordinator), tsa, broker, arbiter.pk)
 
     # 4. os outros leem e ISP-B corrobora
     isp_b.fetch(broker, coordinator, tsa)
-    isp_b.corroborate(report["report_id"], coordinator.epoch, tsa, broker)
+    isp_b.corroborate(report["report_id"], isp_b.sync_epoch(coordinator), tsa, broker)
     isp_c.fetch(broker, coordinator, tsa)
     print("Corroborações vistas pelo Campus-C:", isp_c.confidence(report["report_id"]))
 

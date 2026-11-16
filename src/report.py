@@ -1,6 +1,6 @@
 """Validação do conteúdo de um relatório de incidente.
 
-Implementa as regras do enunciado (ver schemas/report.schema.json) só com a
+Implementa as regras do formato JSON do enunciado só com a
 biblioteca padrão, para poder ser usado por clientes e servidores.
 
 Uso:
