@@ -1,0 +1,15 @@
+2026-11-11T16:09:39 [broker] listening on 127.0.0.1:8442
+2026-11-11T16:09:39 [broker] roster epoch 1 appended at seq 1
+2026-11-11T16:09:40 [broker] roster epoch 2 appended at seq 2
+2026-11-11T16:09:40 [broker] roster epoch 3 appended at seq 3
+2026-11-11T16:09:40 [broker] roster epoch 4 appended at seq 4
+2026-11-11T16:09:40 [broker] roster epoch 5 appended at seq 5
+2026-11-11T16:09:40 [broker] roster epoch 6 appended at seq 6
+2026-11-11T16:09:40 [broker] roster epoch 7 appended at seq 7
+2026-11-11T16:10:48 [broker] anonymous entry seq 8 (epoch 7, from mix2)
+2026-11-11T16:10:59 [broker] anonymous entry seq 9 (epoch 7, from mix2)
+2026-11-11T16:11:12 [broker] anonymous entry seq 10 (epoch 7, from mix2)
+2026-11-11T16:11:21 [broker] anonymous entry seq 11 (epoch 7, from mix2)
+2026-11-11T16:11:21 [broker] anonymous entry seq 12 (epoch 7, from mix2)
+2026-11-11T16:11:31 [broker] anonymous entry seq 13 (epoch 7, from mix2)
+2026-11-11T16:11:38 [broker] anonymous entry seq 14 (epoch 7, from mix2)

@@ -1,0 +1,467 @@
+{
+ "passed": true,
+ "total": 40,
+ "failed": 0,
+ "duration_s": 31.5,
+ "requirements": {
+  "CONF": {
+   "title": "Confidentiality",
+   "checks": [
+    {
+     "id": "CONF-1",
+     "req": "CONF",
+     "title": "Revoked member can no longer read new reports (not a recipient, download refused)",
+     "passed": true,
+     "evidence": [
+      "isp-mallory GET /fetch -> (403, 'active member certificate required (revoked or unknown)')",
+      "isp-mallory tried its key on all 5 wraps of new report R5: all failed"
+     ]
+    },
+    {
+     "id": "CONF-2",
+     "req": "CONF",
+     "title": "Key commitment: a sender cannot make different members read different contents from one envelope",
+     "passed": true,
+     "evidence": [
+      "isp-atlantico: other key -> rejected: decryption failed: key commitment mismatch",
+      "campus-braga: real key -> accepted: other / low",
+      "enterprise-norte: real key -> accepted: other / low",
+      "isp-litoral: real key -> accepted: other / low",
+      "datacenter-sul: other key -> rejected: decryption failed: key commitment mismatch"
+     ]
+    },
+    {
+     "id": "CONF-3",
+     "req": "CONF",
+     "title": "On the wire everything is TLS 1.3: no content, no JSON, not even the member's certificate is visible",
+     "passed": true,
+     "evidence": [
+      "member <-> broker fetch: 322134 bytes, records {'c2s:handshake': 1, 'c2s:change_cipher_spec': 1, 'c2s:application_data': 4, 's2c:handshake': 1, 's2c:change_cipher_spec': 1, 's2c:application_data': 28}, plaintext hits []",
+      "member -> mix1 submission: 15134 bytes, records {'c2s:handshake': 1, 'c2s:change_cipher_spec': 1, 'c2s:application_data': 4, 's2c:handshake': 1, 's2c:change_cipher_spec': 1, 's2c:application_data': 9}, plaintext hits []"
+     ]
+    },
+    {
+     "id": "CONF-4",
+     "req": "CONF",
+     "title": "Honest-but-curious servers never obtain report or corroboration content (full scan of everything they stored or logged)",
+     "passed": true,
+     "evidence": [
+      "broker: 0 forbidden hits []",
+      "tsa: 0 forbidden hits []",
+      "fc: 0 forbidden hits []",
+      "arbiter: 0 forbidden hits []",
+      "mix1: 0 forbidden hits []",
+      "mix2: 0 forbidden hits []",
+      "14 content markers searched; Arbiter holds only the id of the disputed R3",
+      "551 monitor trace events: 0 hits",
+      "scanner positive controls: disputed R3 id found at the Arbiter = True; public roster member ids found in the broker log = True"
+     ]
+    }
+   ],
+   "passed": true
+  },
+  "ANON": {
+   "title": "Anonymity",
+   "checks": [
+    {
+     "id": "ANON-1",
+     "req": "ANON",
+     "title": "Corroborator identities stay protected: corroborations carry no escrow, so nobody - not even the Arbiter - can open them",
+     "passed": true,
+     "evidence": [
+      "3 corroborations of R1 inspected: no escrow field"
+     ]
+    },
+    {
+     "id": "ANON-2",
+     "req": "ANON",
+     "title": "Anonymity set cannot be reduced: signatures must use the full active roster as ring",
+     "passed": true,
+     "evidence": [
+      "ring of 2 members instead of 5 -> signature ring is not the active roster of the epoch"
+     ]
+    },
+    {
+     "id": "ANON-3",
+     "req": "ANON",
+     "title": "Members cannot identify the author: no member key appears in any signature; the signer index is not encoded",
+     "passed": true,
+     "evidence": [
+      "6 report tags compared with 5 member keys: no match",
+      "SLRS responses are uniformly random for every ring position"
+     ]
+    },
+    {
+     "id": "ANON-4",
+     "req": "ANON",
+     "title": "The broker and the mixes cannot link any anonymous entry to a member",
+     "passed": true,
+     "evidence": [
+      "27 anonymous/arbiter entries scanned for member ids, keys, certificate fingerprints: 0 hits",
+      "mix1/mix2/TSA state and logs: no member identifiers"
+     ]
+    },
+    {
+     "id": "ANON-5",
+     "req": "ANON",
+     "title": "The coordinator cannot link admission tokens to members (blind signatures)",
+     "passed": true,
+     "evidence": [
+      "440 blinded values seen by FC vs 26 tokens spent at the broker: 0 in common",
+      "RSA blinding is perfectly hiding: every blinded value is uniformly distributed"
+     ]
+    }
+   ],
+   "passed": true
+  },
+  "AUTH": {
+   "title": "Authenticity",
+   "checks": [
+    {
+     "id": "AUTH-1",
+     "req": "AUTH",
+     "title": "Enrollment cannot register a key without its secret (rogue key / framing) nor reuse an invitation",
+     "passed": true,
+     "evidence": [
+      "forged proof of possession -> (403, 'proof of possession of the signing key failed')",
+      "existing member key -> (409, 'public key already registered')",
+      "replayed invitation code -> (403, 'invalid or expired invitation code')"
+     ]
+    },
+    {
+     "id": "AUTH-2",
+     "req": "AUTH",
+     "title": "Double corroboration and self corroboration are rejected by every member",
+     "passed": true,
+     "evidence": [
+      "campus-braga: double corroboration: this member already corroborated the report",
+      "campus-braga: self-corroboration: linkability tag equals the reporter's tag"
+     ]
+    },
+    {
+     "id": "AUTH-3",
+     "req": "AUTH",
+     "title": "Revoked member can no longer publish or corroborate",
+     "passed": true,
+     "evidence": [
+      "token request -> (403, 'active member certificate required')",
+      "envelope for the old epoch -> (409, 'stale epoch 7 (active epoch is 8)')",
+      "old token relabelled for the new epoch -> (403, 'invalid admission token (not issued for this epoch)')",
+      "its key is absent from the new ring: no valid SLRS can be produced"
+     ]
+    },
+    {
+     "id": "AUTH-4",
+     "req": "AUTH",
+     "title": "Forged report by an outsider is rejected (broker admission + member signature verification)",
+     "passed": true,
+     "evidence": [
+      "no admission token -> broker (403, 'malformed admission token')",
+      "with a token stolen from a member -> broker accepted at seq 23, then every member: invalid ring signature (not produced by an active member, forged, tampered, or escrow does not match the signer)"
+     ]
+    },
+    {
+     "id": "AUTH-5",
+     "req": "AUTH",
+     "title": "Impersonation / framing: a member cannot make a report that opens to another member",
+     "passed": true,
+     "evidence": [
+      "campus-braga escrowing enterprise-norte's key -> invalid ring signature (not produced by an active member, forged, tampered, or escrow does not match the signer)"
+     ]
+    }
+   ],
+   "passed": true
+  },
+  "INTEG": {
+   "title": "Integrity",
+   "checks": [
+    {
+     "id": "INTEG-1",
+     "req": "INTEG",
+     "title": "Content modified by a member after signing is rejected",
+     "passed": true,
+     "evidence": [
+      "severity changed to critical, re-encrypted -> invalid ring signature (not produced by an active member, forged, tampered, or escrow does not match the signer)"
+     ]
+    },
+    {
+     "id": "INTEG-2",
+     "req": "INTEG",
+     "title": "Any modification of stored / transmitted data is detected",
+     "passed": true,
+     "evidence": [
+      "1 bit flipped in R1's ciphertext -> TSA time-stamp token invalid or does not match the entry",
+      "... and TSA token forged with the TSA key (compromised infra) -> decryption failed: authenticated decryption failed",
+      "roster altered -> roster signature invalid",
+      "replaying the genuine log from scratch: 22 entries accepted"
+     ]
+    },
+    {
+     "id": "INTEG-3",
+     "req": "INTEG",
+     "title": "Reordering or deletion of log entries is detected",
+     "passed": true,
+     "evidence": [
+      "two entries swapped -> sequence gap or reordering (expected 9, got 10)",
+      "one entry deleted -> sequence gap or reordering (expected 9, got 10)"
+     ]
+    }
+   ],
+   "passed": true
+  },
+  "TIME": {
+   "title": "Trusted timestamping & anti-replay",
+   "checks": [
+    {
+     "id": "TIME-1",
+     "req": "TIME",
+     "title": "Replayed submissions are refused by the infrastructure",
+     "passed": true,
+     "evidence": [
+      "same envelope re-sent to the broker -> (409, 'duplicate envelope (replay)')",
+      "captured onion packet re-injected at mix1 -> (409, 'replayed packet')",
+      "spent admission token in a new envelope -> (403, 'admission token already spent (replay)')"
+     ]
+    },
+    {
+     "id": "TIME-2",
+     "req": "TIME",
+     "title": "Replayed reports / corroborations are rejected by every member",
+     "passed": true,
+     "evidence": [
+      "R5 re-published with a fresh token -> report_id already published earlier (replay / duplicate) - first time-stamp wins",
+      "old corroboration re-published -> double corroboration: this member already corroborated the report",
+      "R1 (epoch 7) replayed in epoch 8 -> inner epoch differs from envelope epoch"
+     ]
+    },
+    {
+     "id": "TIME-3",
+     "req": "TIME",
+     "title": "Freshness: a message carrying an old TSA beacon (pre-computed / delayed replay) is rejected",
+     "passed": true,
+     "evidence": [
+      "stale message: created 27s before being time-stamped (limit 25s) - replay?"
+     ]
+    },
+    {
+     "id": "TIME-4",
+     "req": "TIME",
+     "title": "Every log entry has a TSA token, all tokens form one unbroken hash chain",
+     "passed": true,
+     "evidence": [
+      "50 TSA tokens (stamps + beacons): chain ok",
+      "33 broker entries, all tokens found in the chain, serials increasing"
+     ]
+    },
+    {
+     "id": "TIME-5",
+     "req": "TIME",
+     "title": "Order of reports (who reported first) is verifiable and identical for all",
+     "passed": true,
+     "evidence": [
+      "first report: scanning at 2026-11-11T16:08:54.178849Z (TSA serial 11)",
+      "order defined by TSA serials, which the broker cannot alter"
+     ]
+    }
+   ],
+   "passed": true
+  },
+  "ACCT": {
+   "title": "Accountability / non-repudiation",
+   "checks": [
+    {
+     "id": "ACCT-1",
+     "req": "ACCT",
+     "title": "Upon dispute the Arbiter identifies the real author of R3",
+     "passed": true,
+     "evidence": [
+      "resolution received by 6 members: reporter = isp-mallory",
+      "ground truth: R3 was published by isp-mallory"
+     ]
+    },
+    {
+     "id": "ACCT-2",
+     "req": "ACCT",
+     "title": "Non-repudiation: the opening is publicly verifiable (DLEQ proof + the member's own signed enrollment record) and the Arbiter cannot frame another member",
+     "passed": true,
+     "evidence": [
+      "genuine resolution verifies (DLEQ: E2 - P = y*E1, Y = y*B)",
+      "same resolution re-targeted to isp-atlantico -> rejected: DLEQ proof of correct opening is invalid",
+      "the member signed 'sign_pk is my key' at enrollment (Schnorr)"
+     ]
+    },
+    {
+     "id": "ACCT-3",
+     "req": "ACCT",
+     "title": "The Arbiter can open ONLY disputed reports (the escrow is inside the member-only ciphertext; only a disputing member hands over the key)",
+     "passed": true,
+     "evidence": [
+      "Arbiter state knows report ids: ['a9b21f8a-88b5-41b7-a2ee-8bc0eeef7ea5'] (only R3)",
+      "Arbiter tried its keys on all 6 wraps of R1: all failed"
+     ]
+    },
+    {
+     "id": "ACCT-4",
+     "req": "ACCT",
+     "title": "A member can dispute a report only once (scoped linkable tag), disputer stays anonymous (no escrow in disputes)",
+     "passed": true,
+     "evidence": [
+      "second dispute by the same (anonymous) member -> (409, 'this member already disputed this report')"
+     ]
+    }
+   ],
+   "passed": true
+  },
+  "UNLINK": {
+   "title": "Unlinkability",
+   "checks": [
+    {
+     "id": "UNLINK-1",
+     "req": "UNLINK",
+     "title": "Revocation does not de-anonymise the revoked member's past messages (nothing in the new roster relates to signatures)",
+     "passed": true,
+     "evidence": [
+      "new roster only drops the key from the ring (no revocation token tied to signatures)",
+      "R0 (honest report by mallory before R3) remains anonymous"
+     ]
+    },
+    {
+     "id": "UNLINK-2",
+     "req": "UNLINK",
+     "title": "Two reports of the same member share no linkable value",
+     "passed": true,
+     "evidence": [
+      "R1 and R4 (both isp-atlantico): tags, escrow points and all responses differ",
+      "common values: 0"
+     ]
+    },
+    {
+     "id": "UNLINK-3",
+     "req": "UNLINK",
+     "title": "Corroborations by the same member on different reports are unlinkable",
+     "passed": true,
+     "evidence": [
+      "campus-braga's tags on R1 and R2 are different points (DDH)"
+     ]
+    },
+    {
+     "id": "UNLINK-4",
+     "req": "UNLINK",
+     "title": "Same member + same report is linkable (needed to block double corroboration) - the only linkability in the system",
+     "passed": true,
+     "evidence": [
+      "2 double corroboration(s) detected through equal tags"
+     ]
+    },
+    {
+     "id": "UNLINK-5",
+     "req": "UNLINK",
+     "title": "Opening R3 reveals nothing about the other messages of the same member",
+     "passed": true,
+     "evidence": [
+      "R0 (mallory's other report) and mallory's corroborations of R1/R2 remain anonymous: openings are per report (fresh escrow randomness) and corroborations carry no escrow"
+     ]
+    }
+   ],
+   "passed": true
+  },
+  "NET": {
+   "title": "Network-level metadata",
+   "checks": [
+    {
+     "id": "NET-1",
+     "req": "NET",
+     "title": "The broker never sees a member's connection for submissions: every member submission arrives from mix2",
+     "passed": true,
+     "evidence": [
+      "19 entries from mix2; other sources seen: ['unauthenticated client'] (= audit's direct attack injections)"
+     ]
+    },
+    {
+     "id": "NET-2",
+     "req": "NET",
+     "title": "Traffic analysis: reports, corroborations, disputes and cover packets have identical sizes (per epoch)",
+     "passed": true,
+     "evidence": [
+      "onion packet sizes at mix1: {'corroboration': 12418, 'report': 12418, 'dispute': 12418, 'cover': 12418}",
+      "stored ciphertext sizes per epoch: {7: [9580], 8: [9580]}"
+     ]
+    },
+    {
+     "id": "NET-3",
+     "req": "NET",
+     "title": "Mixes pool, delay and shuffle packets (timing/order correlation broken)",
+     "passed": true,
+     "evidence": [
+      "mix1 flushes: 25, largest batch 3 packets (sent in random order)",
+      "dummy cover packets are dropped by mix2 and indistinguishable at mix1"
+     ]
+    }
+   ],
+   "passed": true
+  },
+  "OPS": {
+   "title": "System operation",
+   "checks": [
+    {
+     "id": "OPS-1",
+     "req": "OPS",
+     "title": "Enrollment: 6 operators enrolled; every enrollment record carries the member's Schnorr proof of possession and the FC countersignature",
+     "passed": true,
+     "evidence": [
+      "roster epoch 7 with 6 members, 6 records verified"
+     ]
+    },
+    {
+     "id": "OPS-2",
+     "req": "OPS",
+     "title": "Every report reaches every active member (also those not affected)",
+     "passed": true,
+     "evidence": [
+      "6 members x 5 reports received"
+     ]
+    },
+    {
+     "id": "OPS-3",
+     "req": "OPS",
+     "title": "Offline member retrieves everything published while disconnected",
+     "passed": true,
+     "evidence": [
+      "isp-litoral processed 8 entries after reconnecting",
+      "its corroboration counts [0, 0, 0, 2, 3] == others [0, 0, 0, 2, 3]"
+     ]
+    },
+    {
+     "id": "OPS-4",
+     "req": "OPS",
+     "title": "Corroboration count = number of distinct corroborating members (identical for every member)",
+     "passed": true,
+     "evidence": [
+      "R1: 3 (campus, enterprise, mallory; mallory's 2nd and the reporter's own were rejected)",
+      "R2: 2",
+      "6 identical views"
+     ]
+    },
+    {
+     "id": "OPS-5",
+     "req": "OPS",
+     "title": "Report content keeps exactly the interoperable JSON structure",
+     "passed": true,
+     "evidence": [
+      "content received by members == JSON object published (byte-identical canonical form)"
+     ]
+    },
+    {
+     "id": "OPS-6",
+     "req": "OPS",
+     "title": "Strict schema: extra fields (possible side channels) are rejected",
+     "passed": true,
+     "evidence": [
+      "report with an extra field -> schema violation: report must contain exactly the fields report_id, incident_type, indicators, observation_period, severity, recommended_mitigation"
+     ]
+    }
+   ],
+   "passed": true
+  }
+ }
+}

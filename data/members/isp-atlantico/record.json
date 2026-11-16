@@ -1,0 +1,17 @@
+{
+ "core": {
+  "federation": "SIREN-IXP-Federation",
+  "member_id": "isp-atlantico",
+  "name": "Atlantico Telecom (ISP)",
+  "asn": 64500,
+  "sign_pk": "Ypp2qeC9PDCwrdemWORvGFOYHzWj9J5LiqNFcM1Ww0U=",
+  "enc_pk": "6FlSVgBbTu0MfLmi0geeOumh35NWnkH/KnuS9g1PSGU="
+ },
+ "member_sig": {
+  "R": "SDjSQ3rARq3QZCTIxcWL9eO84AqTMADPYwGqqa1BN1A=",
+  "s": "dgYCszyf2V45DGuz03KplJbVdnYjQ4PujnpjxZ5SyQM="
+ },
+ "cert_fp": "c6587183fbd7327bf99b1419d0677297e2074d2430f29fafe9586a1af7f7cb77",
+ "enrolled_at": "2026-11-11T16:09:40.234425Z",
+ "fc_sig": "8Sy3CXQ/PDkHunoDm/JnpTbfRpQRHGMgNu3lNHP0w9UvCVA5fiILOxcgg/13AqgZZalc3u75XofwZI1Pqn7OAg=="
+}

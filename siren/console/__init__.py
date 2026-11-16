@@ -1,0 +1,1 @@
+"""Monitoring console (web dashboard)."""

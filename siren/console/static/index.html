@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIREN Console</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>SIREN</h1>
+      <div class="tag">Consola da federação &middot; partilha anónima de incidentes</div>
+    </div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="svc" id="svc"></div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button data-tab="flows" class="on">Fluxos</button>
+  <button data-tab="members">Membros</button>
+  <button data-tab="who">Quem vê o quê</button>
+  <button data-tab="log">Registo do broker</button>
+  <button data-tab="audit">Auditoria</button>
+</nav>
+
+<div id="boot" class="boot hidden">
+  <div class="spinner"></div><div id="bootmsg">a iniciar…</div>
+</div>
+
+<main>
+  <!-- ============================================================ FLOWS -->
+  <section id="tab-flows" class="tab on">
+    <div class="grid2">
+      <div class="card">
+        <div class="card-h"><h2>Topologia e mensagens em trânsito</h2>
+          <span class="hint">cada ponto é uma mensagem real, observada pelos componentes</span></div>
+        <svg id="topo" viewBox="0 0 1000 400" role="img" aria-label="Topologia da federação"></svg>
+        <div class="legend">
+          <span><i style="background:var(--c-msg)"></i>relatório / corroboração / disputa (onion)</span>
+          <span><i style="background:var(--c-fetch)"></i>download do feed (mTLS)</span>
+          <span><i style="background:var(--c-tsa)"></i>carimbo temporal (só hash)</span>
+          <span><i style="background:var(--c-fc)"></i>coordenador (inscrição, tokens, roster)</span>
+          <span><i style="background:var(--c-arb)"></i>árbitro</span>
+          <span><i style="background:var(--c-bad)"></i>rejeitado</span>
+        </div>
+      </div>
+      <div class="card side">
+        <div class="card-h"><h2>Detalhe da observação</h2></div>
+        <div id="evdetail" class="muted small">Clique numa linha da tabela para ver o que esse componente
+          viu e o caminho completo da mensagem (correlacionado por <em>digest</em>).</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Observações (o que cada componente vê)</h2>
+        <div class="filters">
+          <label><input type="checkbox" id="f-fetch"> mostrar downloads</label>
+          <label><input type="checkbox" id="f-ts" checked> mostrar carimbos TSA</label>
+          <select id="f-actor"><option value="">todos os componentes</option></select>
+        </div>
+      </div>
+      <div class="tablewrap">
+        <table class="ev" id="evtable">
+          <thead><tr><th>hora</th><th>observador</th><th>evento</th><th>origem (do ponto de vista do observador)</th>
+            <th>tipo</th><th>canal</th><th>bytes</th><th>identidade conhecida</th><th>conteúdo visível</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ MEMBERS -->
+  <section id="tab-members" class="tab">
+    <div class="grid-m">
+      <div class="card">
+        <div class="card-h"><h2>Membros</h2></div>
+        <div id="mlist"></div>
+        <div class="sep"></div>
+        <button class="btn primary wide" id="btn-scenario">Executar cenário guiado</button>
+        <p class="small muted">Relatório → corroborações → membro offline → relatório falso → dupla corroboração →
+          reconexão → disputa → abertura pelo Árbitro → revogação → novo relatório ilegível pelo revogado.</p>
+        <div class="sep"></div>
+        <h3>Atividade</h3>
+        <div id="activity" class="activity"></div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="card-h"><h2 id="mview-title">Perspetiva do membro</h2>
+            <div class="row gap">
+              <button class="btn" id="btn-online"></button>
+              <button class="btn" id="btn-cover">Tráfego de cobertura</button>
+              <button class="btn danger" id="btn-revoke">Revogar (Coordenador)</button>
+            </div>
+          </div>
+          <div id="mstatus" class="small muted"></div>
+          <div id="feed"></div>
+        </div>
+        <div class="grid2b">
+          <div class="card">
+            <div class="card-h"><h2>Publicar relatório</h2><span class="hint">formato JSON do enunciado</span></div>
+            <form id="repform" class="form">
+              <label>incident_type<select name="incident_type">
+                <option>ddos</option><option>scanning</option><option>botnet_c2</option>
+                <option>prefix_hijacking</option><option>other</option></select></label>
+              <label>severity<select name="severity"><option>low</option><option>medium</option>
+                <option selected>high</option><option>critical</option></select></label>
+              <label>recommended_mitigation<select name="recommended_mitigation">
+                <option>rate_limiting</option><option>blackholing</option><option>filtering</option>
+                <option>monitoring</option></select></label>
+              <label>source_prefixes<input name="source_prefixes" value="203.0.113.0/24, 2001:db8:abcd::/48"></label>
+              <label>source_asns<input name="source_asns" value="64500, 64501"></label>
+              <label>destination_ports<input name="destination_ports" value="53, 123"></label>
+              <label>protocols<input name="protocols" value="udp"></label>
+              <label>observation start (UTC)<input name="start"></label>
+              <label>observation end (UTC)<input name="end"></label>
+              <button class="btn primary" type="submit">Publicar anonimamente</button>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-h"><h2>Rejeitado por este membro</h2>
+              <span class="hint">cada membro verifica tudo sozinho</span></div>
+            <div id="rejected" class="small"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ WHO SEES WHAT -->
+  <section id="tab-who" class="tab">
+    <div class="card">
+      <div class="card-h"><h2>Quem vê o quê</h2>
+        <select id="who-report"></select></div>
+      <p class="small muted">Para o relatório escolhido, o que cada parte <b>realmente</b> tem — construído a partir
+        dos dados guardados por cada componente, não de uma descrição teórica.</p>
+      <div id="who"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ BROKER LOG -->
+  <section id="tab-log" class="tab">
+    <div class="card">
+      <div class="card-h"><h2>Registo do broker, tal como o broker o guarda</h2>
+        <span class="hint">o broker é honesto-mas-curioso: isto é tudo o que pode analisar</span></div>
+      <div class="tablewrap"><table class="ev" id="logtable">
+        <thead><tr><th>seq</th><th>tipo</th><th>época</th><th>TSA série</th><th>carimbo temporal</th>
+          <th>destinatários</th><th>conteúdo (como armazenado)</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ AUDIT -->
+  <section id="tab-audit" class="tab">
+    <div class="grid2">
+      <div class="card">
+        <div class="card-h"><h2>Auditoria de segurança completa</h2></div>
+        <p class="small">Cria uma federação <b>nova e temporária</b> (portas próprias), corre o cenário completo e
+          todos os ataques, e verifica cada requisito com evidência concreta.</p>
+        <button class="btn primary" id="btn-audit">Executar auditoria</button>
+        <pre id="auditlog" class="log"></pre>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Leak scan da federação ativa</h2></div>
+        <p class="small">Procura, em tudo o que os servidores guardaram ou registaram (estado, logs, registo do broker,
+          cadeia TSA, mixes) e nas observações da consola, o texto em claro que os membros decifraram.</p>
+        <button class="btn" id="btn-leak">Executar leak scan</button>
+        <div id="leak"></div>
+      </div>
+    </div>
+    <div id="auditres"></div>
+  </section>
+</main>
+
+<div id="modal" class="modal hidden"><div class="modal-c"><div id="modal-body"></div>
+  <div class="row gap end"><button class="btn" id="modal-cancel">Cancelar</button>
+  <button class="btn primary" id="modal-ok">Confirmar</button></div></div></div>
+<div id="toast" class="toast hidden"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

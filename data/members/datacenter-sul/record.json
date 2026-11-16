@@ -1,0 +1,17 @@
+{
+ "core": {
+  "federation": "SIREN-IXP-Federation",
+  "member_id": "datacenter-sul",
+  "name": "Sul Datacenter",
+  "asn": 64504,
+  "sign_pk": "Q1kR495k2CcR80ekE9j3SDPR6d0zHakzl0KBA9HcJvk=",
+  "enc_pk": "Kju0/fVbzRv28jUQDy3XwHXC49cJ0bzuKQtqJ2+BPwA="
+ },
+ "member_sig": {
+  "R": "ADqgFbPcfXm3ypqLDo6YHywT5J62ke9jqbQfpPA1H8Q=",
+  "s": "d0V0Jx7nhRUMdHPO91kvMyyrCU4LNJ9zV58kNgFg3QU="
+ },
+ "cert_fp": "c6a7f10e13bb5c772d5340898b7803711071b7e9869e72c23330697722643baf",
+ "enrolled_at": "2026-11-11T16:09:40.779124Z",
+ "fc_sig": "paFiJp0Ba4TXdlG1wiCqJ4tLvVDJcPRTOdNGWPTNxFpHMvyi7FkKXPgHSTLfK9Uai07/if6C/Ym/RjfdYZfxAw=="
+}

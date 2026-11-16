@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>SIREN — Relatório</title>
+<style>
+@page { size: A4; margin: 17mm 18mm 16mm 18mm;
+  @bottom-center { content: counter(page) " / " counter(pages); font: 8pt -apple-system, "Helvetica Neue", Arial, sans-serif; color: #777; } }
+:root { --ink:#1b1b1d; --mute:#5e5e66; --line:#d9d9d4; --soft:#f3f3ef; --acc:#2b59c3; }
+html { font-size: 10.9pt; }
+body { margin: 0; color: var(--ink); font-family: Charter, "Bitstream Charter", Georgia, "Times New Roman", serif; line-height: 1.42;
+  text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+h1, h2, h3, h4, .sans, table, figcaption, .box-t { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+h1 { font-size: 17pt; margin: 0 0 2pt; line-height: 1.15; text-align: left; letter-spacing: -.2px; }
+.subt { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--mute); font-size: 9pt; margin-bottom: 6pt; text-align:left; }
+.authors { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 8.6pt; margin: 0 0 8pt; text-align:left; }
+h2 { font-size: 12pt; margin: 12pt 0 4pt; border-bottom: 1px solid var(--line); padding-bottom: 1.5pt; break-after: avoid; }
+h3 { font-size: 10.6pt; margin: 9pt 0 3pt; break-after: avoid; }
+h4 { font-size: 9pt; margin: 5pt 0 1pt; color: var(--acc); break-after: avoid; }
+p { margin: 0 0 5pt; }
+ul, ol { margin: 0 0 4pt; padding-left: 15pt; } li { margin: 0 0 1.5pt; }
+code, .m { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.3pt; }
+.abstract { background: var(--soft); border-left: 3px solid var(--acc); padding: 5pt 8pt; margin: 0 0 6pt; font-size: 9.2pt; }
+table { border-collapse: collapse; width: 100%; font-size: 8.5pt; margin: 3pt 0 6pt; line-height: 1.28; text-align: left; break-inside: avoid; }
+th { background: var(--soft); font-weight: 600; }
+th, td { border: 1px solid var(--line); padding: 2.2pt 4pt; vertical-align: top; }
+figure { margin: 4pt 0 6pt; break-inside: avoid; }
+figcaption { font-size: 8.4pt; color: var(--mute); margin-top: 2pt; text-align: center; }
+.alt { font-size: 9.4pt; background: #fbfbf8; border: 1px solid var(--line); border-radius: 3pt; padding: 3pt 6pt; margin: 3pt 0 5pt; }
+.alt b.t { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 8pt; text-transform: uppercase; letter-spacing: .4px; color: var(--mute); }
+.eq { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.4pt; background: var(--soft); padding: 3pt 6pt; margin: 3pt 0 5pt; white-space: pre; text-align: left; line-height: 1.35; border-radius: 3pt; }
+.two { columns: 2; column-gap: 12pt; } .two > * { break-inside: avoid; }
+.ok { color: #1d7a4c; font-weight: 600; } .small { font-size: 8.3pt; } .muted { color: var(--mute); }
+.refs { font-size: 8.3pt; line-height: 1.3; } .refs li { margin-bottom: 1pt; }
+sub, sup { line-height: 0; }
+img.shot { width: 100%; border: 1px solid var(--line); border-radius: 4pt; display: block; }
+.pb { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>SIREN — partilha anónima e responsável de incidentes numa federação de operadores de rede</h1>
+<div class="subt">Criptografia Aplicada · Universidade do Minho · 2026/2027 · Trabalho prático de grupo</div>
+<div class="authors">Grupo <b>[N]</b>: <b>[Nome 1]</b> (a[00000]) · <b>[Nome 2]</b> (a[00000]) · <b>[Nome 3]</b> (a[00000]) · <b>[Nome 4]</b> (a[00000])</div>
+
+<div class="abstract">
+O SIREN permite que operadores de uma federação (p.&nbsp;ex. ligados ao mesmo IXP) publiquem relatórios de
+incidentes (DDoS, <i>scanning</i>, C2 de <i>botnets</i>, sequestro de prefixos) e corroborações sem revelarem a sua
+identidade, mantendo a capacidade de um <b>Árbitro</b> identificar, com prova pública e irrefutável, o autor de um
+relatório disputado. A peça central é uma <b>assinatura em anel ligável por âmbito com <i>escrow</i> verificável</b>
+(SLRS) sobre o <i>roster</i> da época, combinada com cifra híbrida multi-destinatário com compromisso de chave,
+<i>tokens</i> de admissão cegos (RFC&nbsp;9474), uma TSA com cadeia de hashes e uma cascata de dois <i>mixes</i>.
+A implementação (Python, <code>cryptography</code> + libsodium) inclui seis serviços TLS&nbsp;1.3, um cliente, uma
+consola de monitorização dos fluxos e uma <b>auditoria automática com 40 verificações</b>, que cobrem todos os
+requisitos e mais de 20 ataques e passam todas.
+</div>
+
+<h2>1. Modelo de sistema e de ameaça</h2>
+<p><b>Entidades.</b> <i>Membros</i> (operadores), <i>Coordenador da Federação</i> (FC: inscrição, revogação, <i>rosters</i>),
+<i>Broker</i> (distribuição <i>publish/subscribe</i> com armazenamento), <i>TSA</i> (selos temporais), <i>Árbitro</i>
+(disputas), dois <i>mixes</i> (anonimato de rede) e uma CA raiz (offline). <b>Adversários.</b> Todos os servidores são
+<i>honestos-mas-curiosos</i>: seguem o protocolo, mas tentam aprender conteúdos e identidades a partir de tudo o que
+recebem e guardam. Os membros podem ser maliciosos: forjar relatórios, personificar outros, corroborar duas vezes ou o
+próprio relatório, fazer <i>replay</i>, alterar mensagens de outros ou tentar ler/publicar depois de revogados. Na rede
+consideramos um observador passivo das ligações. <b>Pressupostos.</b> DDH no subgrupo de ordem prima de edwards25519
+e oráculo aleatório (SHA-512); a CA raiz e a TSA são de confiança (a cadeia da TSA torna detetável uma TSA desonesta);
+pelo menos um <i>mix</i> não conspira; o Árbitro não conspira com membros para abrir relatórios não disputados
+(risco residual discutido em §4.7).</p>
+
+<h2>2. Arquitetura e protocolo</h2>
+<figure>
+<svg viewBox="0 0 760 222" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica Neue, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1d7a4c"/></marker>
+    <marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7a4fc4"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/></marker>
+  </defs>
+  <g font-size="11" fill="#1b1b1d">
+    <rect x="10" y="78" width="112" height="76" rx="8" fill="#eef2fb" stroke="#2b59c3"/>
+    <text x="66" y="100" text-anchor="middle" font-weight="600">Membros</text>
+    <text x="66" y="115" text-anchor="middle" font-size="8.6" fill="#555">x · enc_sk · TLS</text>
+    <text x="66" y="127" text-anchor="middle" font-size="8.6" fill="#555">(cofre scrypt+GCM)</text>
+    <text x="66" y="142" text-anchor="middle" font-size="8.6" fill="#555">verificam tudo</text>
+    <rect x="170" y="12" width="96" height="42" rx="8" fill="#fff" stroke="#888"/><text x="218" y="30" text-anchor="middle" font-weight="600">Mix 1</text><text x="218" y="45" text-anchor="middle" font-size="8.4" fill="#555">vê o IP, não o conteúdo</text>
+    <rect x="316" y="12" width="96" height="42" rx="8" fill="#fff" stroke="#888"/><text x="364" y="30" text-anchor="middle" font-weight="600">Mix 2</text><text x="364" y="45" text-anchor="middle" font-size="8.4" fill="#555">vê o destino</text>
+    <rect x="470" y="86" width="118" height="56" rx="8" fill="#fff" stroke="#888"/><text x="529" y="105" text-anchor="middle" font-weight="600">Broker</text><text x="529" y="119" text-anchor="middle" font-size="8.4" fill="#555">registo append-only</text><text x="529" y="131" text-anchor="middle" font-size="8.4" fill="#555">cifras de tamanho fixo</text>
+    <rect x="650" y="12" width="100" height="42" rx="8" fill="#fff" stroke="#888"/><text x="700" y="30" text-anchor="middle" font-weight="600">TSA</text><text x="700" y="45" text-anchor="middle" font-size="8.4" fill="#555">só hashes · cadeia</text>
+    <rect x="230" y="170" width="140" height="44" rx="8" fill="#fff" stroke="#888"/><text x="300" y="188" text-anchor="middle" font-weight="600">Coordenador (FC)</text><text x="300" y="203" text-anchor="middle" font-size="8.4" fill="#555">inscrição · roster · tokens cegos</text>
+    <rect x="650" y="168" width="100" height="46" rx="8" fill="#fff" stroke="#888"/><text x="700" y="187" text-anchor="middle" font-weight="600">Árbitro</text><text x="700" y="202" text-anchor="middle" font-size="8.4" fill="#555">abre só disputados</text>
+  </g>
+  <g stroke-width="1.3" fill="none">
+    <path d="M122,92 L168,46" stroke="#555" marker-end="url(#a)"/>
+    <path d="M266,33 L314,33" stroke="#555" marker-end="url(#a)"/>
+    <path d="M412,46 L492,86" stroke="#555" marker-end="url(#a)"/>
+    <path d="M588,98 L650,50" stroke="#555" marker-end="url(#a)" marker-start="url(#a)"/>
+    <path d="M470,124 L124,124" stroke="#1d7a4c" marker-end="url(#ag)"/>
+    <path d="M122,148 L230,184" stroke="#7a4fc4" marker-end="url(#ap)" marker-start="url(#ap)"/>
+    <path d="M370,184 L500,143" stroke="#7a4fc4" marker-end="url(#ap)"/>
+    <path d="M412,24 Q712,20 712,166" stroke="#555" stroke-dasharray="4 3" marker-end="url(#a)"/>
+    <path d="M650,186 L589,136" stroke="#c2410c" marker-end="url(#ao)"/>
+  </g>
+  <g font-size="9" font-weight="700" fill="#fff" text-anchor="middle">
+    <circle cx="140" cy="66" r="8" fill="#2b59c3"/><text x="140" y="69.5">1</text>
+    <circle cx="290" cy="22" r="8" fill="#2b59c3"/><text x="290" y="25.5">2</text>
+    <circle cx="455" cy="62" r="8" fill="#2b59c3"/><text x="455" y="65.5">3</text>
+    <circle cx="613" cy="80" r="8" fill="#c98a00"/><text x="613" y="83.5">4</text>
+    <circle cx="300" cy="124" r="8" fill="#1d7a4c"/><text x="300" y="127.5">5</text>
+    <circle cx="170" cy="164" r="8" fill="#7a4fc4"/><text x="170" y="167.5">6</text>
+    <circle cx="438" cy="163" r="8" fill="#7a4fc4"/><text x="438" y="166.5">7</text>
+    <circle cx="664" cy="74" r="8" fill="#555"/><text x="664" y="77.5">8</text>
+    <circle cx="618" cy="160" r="8" fill="#c2410c"/><text x="618" y="163.5">9</text>
+  </g>
+</svg>
+<figcaption>Figura 1 — Arquitetura. (1)–(3) submissão anónima em camadas <i>onion</i> (sem certificado cliente);
+(4) o broker pede à TSA um token sobre H(entrada); (5) cada membro descarrega <b>todo</b> o registo (mTLS);
+(6) inscrição e <i>tokens</i> cegos (mTLS); (7) <i>roster</i> assinado; (8) disputa cifrada para o Árbitro (pelos mixes);
+(9) resolução cifrada para os membros. Todos os canais são TLS&nbsp;1.3.</figcaption>
+</figure>
+
+<p><b>Chaves e PKI.</b> Todas as chaves privadas são geradas e guardadas apenas pela parte que as usa (Tabela 1). Um
+<i>trust bundle</i> assinado pela CA raiz fixa os URLs, as impressões digitais TLS e as chaves públicas de todos os serviços, o que
+impede a substituição de chaves (<i>pinning</i>).</p>
+<table>
+<tr><th style="width:14%">Parte</th><th style="width:46%">Chaves privadas</th><th>Uso</th></tr>
+<tr><td>Membro</td><td>x ∈ Z<sub>L</sub> (edwards25519, P = x·B); enc_sk (X25519); chave TLS (ECDSA P-256) — cofre scrypt + AES-256-GCM</td><td>SLRS e Schnorr; abrir a sua <i>wrap</i>; mTLS</td></tr>
+<tr><td>Coordenador</td><td>Ed25519 de <i>rosters</i>; CA intermédia de membros (P-256); RSA-2048 de <i>tokens</i> <b>por época</b></td><td>assinar <i>rosters</i>/registos; certificados mTLS; <i>tokens</i> cegos</td></tr>
+<tr><td>TSA</td><td>Ed25519</td><td>tokens temporais encadeados e <i>beacons</i></td></tr>
+<tr><td>Árbitro</td><td>Ed25519; y (<i>escrow</i>, Y = y·B); X25519</td><td>assinar resoluções; abrir o <i>escrow</i>; decifrar disputas</td></tr>
+<tr><td>Mix 1 / Mix 2</td><td>X25519</td><td>retirar uma camada <i>onion</i></td></tr>
+<tr><td>Serviços</td><td>TLS P-256 emitido pela CA raiz</td><td>TLS 1.3 com clientes e mTLS entre serviços</td></tr>
+</table>
+<p class="small muted" style="text-align:center;margin-top:-3pt">Tabela 1 — Chaves de cada parte.</p>
+
+<p><b>Inscrição.</b> O operador recebe, fora de banda, um código de convite de uso único (simula a verificação da sua
+identidade). Envia ao FC P, a chave X25519, um CSR e uma <b>assinatura Schnorr com x</b> sobre o registo
+<code>{federação, member_id, nome, ASN, P, enc_pk}</code> — prova de posse (impede registar a chave de outro, i.e.
+<i>rogue key</i>/<i>framing</i>) e declaração assinada pelo próprio de que «P é a minha chave», essencial ao não-repúdio. O
+FC emite o certificado mTLS, contra-assina o registo e inicia uma nova época.</p>
+
+<p><b>Épocas e roster.</b> Cada inscrição ou revogação gera um <i>roster</i> assinado pelo FC e encadeado
+(<code>prev_hash</code>) com os membros ativos, as suas chaves e a chave de <i>tokens</i> da época. O FC publica-o no
+registo do broker, onde é carimbado como qualquer entrada; a posição no registo define, sem ambiguidade, a época
+ativa de cada mensagem. Como todos veem o mesmo <i>roster</i>, o FC não pode mostrar vistas diferentes a membros
+diferentes. Ao ver uma época nova, cada membro pede logo a quota completa de 40 <i>tokens</i> cegos (comportamento
+uniforme: o FC nada aprende sobre quem vai publicar).</p>
+
+<p><b>Publicação de um relatório.</b> (1) O membro sincroniza (último <i>roster</i> e último <i>beacon</i> da TSA).
+(2) Gera a chave de conteúdo K e o compromisso kc&nbsp;=&nbsp;SHA-256("kc"‖K). (3) Assina com SLRS, com o anel = todos os
+membros ativos, âmbito = <code>corroborate|report_id</code> e <i>escrow</i> para Y, a mensagem
+H(tipo, época, H(anel), H(beacon), kc, conteúdo JSON). (4) Junta conteúdo, <i>beacon</i> e assinatura numa mensagem
+interior e preenche-a (<i>padding</i>) até um tamanho que depende só de n. (5) Cifra-a com AES-256-GCM sob K e embrulha K
+para cada membro (X25519+HKDF). (6) Junta um <i>token</i> cego por gastar e (7) envia o envelope em duas camadas
+<i>onion</i> para o Mix1, sem certificado cliente. (8) O Mix2 entrega-o ao broker, que verifica época, tamanhos e
+<i>token</i> (sem saber de quem é), pede à TSA um token sobre H(seq, tipo, corpo) e acrescenta-o ao registo. (9) Cada
+membro descarrega e verifica tudo de forma independente (§4.3–4.5).
+</p>
+<p><b>Porquê assinar dentro da cifra.</b> A SLRS (etiqueta e <i>escrow</i> incluídos) vai <i>dentro</i> do criptograma. Assim, o broker
+não vê etiquetas, que lhe permitiriam agrupar corroborações por relatório, nem o <i>escrow</i>. Sobretudo, o Árbitro não consegue
+sequer ver o <i>escrow</i> de um relatório sem que um membro lhe entregue K. Como o broker não pode verificar a assinatura
+interior, a admissão no broker é feita pelos <i>tokens</i> cegos da época, que provam «sou um membro ativo» sem dizer qual; a
+verificação completa é sempre feita por cada membro. O kc dentro da mensagem assinada liga-a ao envelope concreto e impede
+reaproveitá-la noutro.</p>
+<p><b>Corroboração:</b> igual, mas o conteúdo é <code>{report_id, comment?}</code> e a SLRS <b>não</b> leva <i>escrow</i>; o
+âmbito é o mesmo do relatório. <b>Disputa:</b> SLRS sem <i>escrow</i> com âmbito <code>dispute|report_id</code>, cifrada
+(ECIES) para o Árbitro e enviada pelos <i>mixes</i>; inclui K do relatório disputado. <b>Revogação:</b> o FC retira o
+membro e abre uma época nova (§4.3).</p>
+
+<figure>
+<svg viewBox="0 0 760 150" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-size="9.6">
+  <rect x="4" y="4" width="752" height="142" rx="8" fill="#f6f6f2" stroke="#999"/>
+  <text x="14" y="19" fill="#333"><tspan font-weight="700">ECIES para o Mix 1</tspan> — o Mix 1 vê: endereço de rede de quem envia · «próximo salto = mix2» · tamanho fixo</text>
+  <rect x="16" y="26" width="728" height="114" rx="7" fill="#efefe9" stroke="#999"/>
+  <text x="26" y="41" fill="#333"><tspan font-weight="700">ECIES para o Mix 2</tspan> — o Mix 2 vê: «destino = broker | árbitro» · não sabe quem enviou</text>
+  <rect x="28" y="48" width="704" height="86" rx="6" fill="#e8edf8" stroke="#2b59c3"/>
+  <text x="38" y="63" fill="#1b1b1d"><tspan font-weight="700">Envelope (o que o broker guarda)</tspan>: v · época · token cego · eph · wraps[n] (48 B, uma por membro ativo) · nonce · kc · ct</text>
+  <rect x="40" y="71" width="680" height="56" rx="6" fill="#fff" stroke="#2b59c3" stroke-dasharray="4 3"/>
+  <text x="50" y="86" fill="#1b1b1d"><tspan font-weight="700">ct = AES-256-GCM<tspan font-size="7" dy="2">K</tspan><tspan dy="-2">( mensagem interior + padding )</tspan></tspan> — só os membros ativos da época conseguem obter K</text>
+  <text x="50" y="102" fill="#333">type · epoch · ring = H(R) · beacon TSA · kc · <tspan font-weight="700">content</tspan> (JSON do enunciado: report_id, incident_type, indicators, …)</text>
+  <text x="50" y="117" fill="#333"><tspan font-weight="700">sig</tspan> = SLRS(c₀, s₁..sₙ, t₁..tₙ, T, E₁, E₂) — etiqueta T por âmbito; <tspan font-style="italic">escrow</tspan> (E₁, E₂) só em relatórios</text>
+</svg>
+<figcaption>Figura 2 — Camadas de uma submissão e o que cada salto consegue ver. Todos os envelopes de uma época têm o mesmo tamanho.</figcaption>
+</figure>
+
+<h2>3. A primitiva central: SLRS (anel ligável por âmbito com <i>escrow</i>)</h2>
+<p>Com o anel R&nbsp;=&nbsp;(P<sub>1</sub>,…,P<sub>n</sub>), H&nbsp;=&nbsp;H<sub>p</sub>(âmbito) (dois mapas Elligator 2 somados,
+com o cofator eliminado, pelo que ninguém conhece log<sub>B</sub>H), a etiqueta T&nbsp;=&nbsp;x·H e o <i>escrow</i>
+ElGamal (E<sub>1</sub>,&nbsp;E<sub>2</sub>)&nbsp;=&nbsp;(r·B,&nbsp;P<sub>π</sub>&nbsp;+&nbsp;r·Y), o signatário prova
+(Fiat–Shamir, estilo AOS/LSAG) o OU, para i&nbsp;=&nbsp;1..n, de:</p>
+<div class="eq">∃(x, r):  P_i = x·B  ∧  T = x·H  ∧  E1 = r·B  ∧  E2 − P_i = r·Y
+c_{i+1} = H( ctx, s_i·B + c_i·P_i,  s_i·H + c_i·T,  t_i·B + c_i·E1,  t_i·Y + c_i·(E2 − P_i) )     (anel fecha: c_n = c_0)
+assinatura = (c_0, s_1..s_n, t_1..t_n, T, E1, E2),   ctx = H(msg, R, H, T, Y, E1, E2)</div>
+<p><b>Correção.</b> O signatário (índice π) escolhe α, β aleatórios, calcula
+c<sub>π+1</sub>&nbsp;=&nbsp;H(ctx, α·B, α·H, β·B, β·Y), simula os restantes ramos com respostas aleatórias e fecha o anel com
+s<sub>π</sub>&nbsp;=&nbsp;α&nbsp;−&nbsp;c<sub>π</sub>·x e t<sub>π</sub>&nbsp;=&nbsp;β&nbsp;−&nbsp;c<sub>π</sub>·r. No ramo real,
+s<sub>π</sub>·B&nbsp;+&nbsp;c<sub>π</sub>·P<sub>π</sub>&nbsp;=&nbsp;α·B, e t<sub>π</sub>·Y&nbsp;+&nbsp;c<sub>π</sub>(E<sub>2</sub>−P<sub>π</sub>)&nbsp;=&nbsp;β·Y
+porque E<sub>2</sub>−P<sub>π</sub>&nbsp;=&nbsp;r·Y. Nos outros ramos, a última igualdade só se verificaria se E decifrasse para
+P<sub>i</sub>. <b>Porque H tem de ter logaritmo desconhecido:</b> se H fosse h·B com h conhecido (p.&nbsp;ex. «hash para escalar»), qualquer
+pessoa calcularia h·P<sub>i</sub> para cada membro e encontraria aquele que é igual a T, o que desanonimizaria tudo. Por isso usamos
+<i>hash-to-curve</i> (Elligator&nbsp;2).</p>
+<p><b>Propriedades.</b> <i>Anonimato</i>: a prova é <i>witness-indistinguishable</i> e T, E são pseudoaleatórios sob DDH —
+ninguém (nem o FC, nem o broker, nem os outros membros) aprende o índice. <i>Infalsificabilidade e não-incriminação</i>: por
+<i>special soundness</i> e pelo <i>forking lemma</i>, uma assinatura válida implica conhecer (x, r) para <b>algum</b> i e, nesse
+ramo, E decifra para P<sub>i</sub> — não é possível depositar a chave de outro membro (um ataque que tenta fazê-lo falha a
+verificação; teste AUTH-5). <i>Ligabilidade por âmbito</i>: T é função determinística de (x, âmbito); para âmbitos diferentes
+as etiquetas são não-ligáveis sob DDH. Como o relatório leva a etiqueta do âmbito <code>corroborate|report_id</code>, uma
+tentativa do autor de corroborar o próprio relatório tem T igual à do relatório e é rejeitada, e uma segunda corroboração do
+mesmo membro repete a sua etiqueta. <i>Custo</i>: (2n+1) escalares + 3 pontos, ≈ 94&nbsp;B e ≈ 6,7&nbsp;ms por membro (§5).
+Todas as operações de grupo usam libsodium, com validação de cada ponto recebido (subgrupo principal, sem ordem pequena)
+e rejeição de escalares não canónicos (sem maleabilidade).</p>
+
+<h2>4. Requisitos de segurança</h2>
+
+<h3>4.1 Confidencialidade</h3>
+<p><b>Mecanismo.</b> Cada mensagem é cifrada com uma K nova (AES-256-GCM) e K é embrulhada para <b>cada membro ativo da
+época</b> com um KEM X25519 (uma chave efémera; KEK = HKDF(DH, efémera‖pk<sub>j</sub>, cabeçalho), AAD com o índice
+j). Os servidores nunca recebem K; um membro revogado deixa de estar na lista de destinatários das mensagens novas
+(teste CONF-1: tenta todas as <i>wraps</i> de um relatório novo e falha), e o broker recusa-lhe o <i>download</i> mTLS. O
+<b>compromisso de chave</b> kc é necessário porque o GCM não compromete a chave: sem ele, um remetente malicioso poderia
+embrulhar duas chaves que decifram o mesmo criptograma em dois relatórios diferentes para dois grupos de membros
+(<i>invisible salamanders</i>); com kc, quem recebe a outra chave rejeita (teste CONF-2). Todos os canais cliente-servidor
+usam TLS&nbsp;1.3 com a CA da federação (a escuta CONF-3 só vê registos TLS; no TLS&nbsp;1.3 até o certificado do membro vai
+cifrado). O <i>padding</i> uniforme esconde ao broker se a mensagem é relatório, corroboração ou aviso do Árbitro.</p>
+<div class="alt"><b class="t">Alternativas</b> (a) <i>Chave de grupo distribuída pelo FC</i>: simples e O(1) por mensagem, mas o FC
+ficaria a conhecer a chave e podia ler tudo, violando o requisito. (b) <i>MLS/TreeKEM (RFC 9420)</i>: re-chaveamento O(log n),
+<i>forward secrecy</i> e <i>post-compromise security</i>, mas exige ordenação de <i>commits</i> e um estado de grupo
+complexo; com n de dezenas a centenas, as nossas <i>wraps</i> custam 48&nbsp;B por membro, e a revogação é imediata e sem
+estado. (c) <i>Broadcast encryption</i> (<i>subset-difference</i>) ou ABE: revogação eficiente, mas a autoridade que gera as
+chaves pode decifrar tudo. Escolhemos (d), cifra multi-destinatário com compromisso de chave: nenhum servidor detém chaves de
+conteúdo e a revogação é imediata.</div>
+
+<h3>4.2 Anonimato</h3>
+<p><b>Mecanismo.</b> A SLRS esconde o autor entre <b>todos</b> os membros ativos (um anel reduzido é rejeitado: ANON-2),
+a submissão atravessa os <i>mixes</i> sem certificado cliente (o broker só vê o Mix2: NET-1) e o <i>token</i> de
+admissão é cego (o FC não o liga ao membro: ANON-5). A etiqueta e o <i>escrow</i> são pseudoaleatórios e nenhuma chave de
+membro aparece na assinatura (ANON-3). As corroborações e as disputas não têm <i>escrow</i>: <b>ninguém</b>, nem o Árbitro,
+consegue abri-las (ANON-1). A tabela resume quem pode ligar o quê.</p>
+<table>
+<tr><th style="width:15%">Parte</th><th>O que sabe</th><th style="width:35%">Pode ligar membro ↔ mensagem?</th></tr>
+<tr><td>FC</td><td>membros e chaves públicas; quantos <i>tokens</i> cada um pediu (sempre a quota completa)</td><td>Não: tokens cegos (perfeitamente ocultos), não participa na assinatura</td></tr>
+<tr><td>Broker / TSA</td><td>criptogramas de tamanho fixo, época, <i>token</i>, hora; a TSA só vê hashes</td><td>Não: a fonte é o Mix2; o anel cobre todos</td></tr>
+<tr><td>Mix1 / Mix2</td><td>Mix1: endereço de quem envia; Mix2: destino</td><td>Só em conluio Mix1+Mix2 (liga IP ↔ envelope cifrado)</td></tr>
+<tr><td>Membros</td><td>conteúdo de tudo</td><td>Não (só reconhecem as suas próprias etiquetas)</td></tr>
+<tr><td><b>Árbitro</b></td><td>conteúdo e autor <b>apenas</b> de relatórios disputados</td><td>Sim, só por disputa, só esse relatório, com prova pública (§4.6)</td></tr>
+</table>
+<p>O Árbitro é a <b>única</b> entidade confiável capaz de ligar um membro a um relatório, e essa capacidade está limitada
+<b>por construção</b> ao que a responsabilização exige: o <i>escrow</i> viaja <i>dentro</i> do criptograma, só para membros,
+pelo que o Árbitro nem o vê sem K, e K só lhe chega numa disputa (ACCT-3); a abertura é por relatório e é publicada a todos
+com prova. O FC só liga identidades a chaves, o que a revogação exige.</p>
+<div class="alt"><b class="t">Alternativas</b> (a) <i>Assinaturas de grupo</i> (BBS04, CL/BBS+, VLR de Boneh–Shacham): tamanho O(1),
+mas exigem emparelhamentos e o gestor/<i>opener</i> pode abrir <b>qualquer</b> assinatura sem pedir nada a ninguém; a
+revogação VLR liga as assinaturas passadas do revogado, salvo variantes com <i>backward unlinkability</i>. (b)
+<i>Credenciais anónimas</i> (Idemix/BBS+ com <i>verifiable encryption</i>): cumpririam os requisitos com O(1), mas são muito
+mais complexas e assentam em suposições mais fortes. (c) <i>Certificados de pseudónimo</i> (estilo V2X/SCMS): ligáveis durante
+a validade do pseudónimo e com a confiança repartida por várias CAs. (d) <i>Só tokens cegos</i> (Privacy Pass): anónimos, mas
+sem responsabilização nem ligabilidade por relatório; usamo-los apenas para admissão. A SLRS dá anonimato contra
+<b>todos</b>, revogação trivial e uma abertura que depende da cooperação de um membro, com custo linear aceitável para a
+dimensão de uma federação de IXP.</div>
+
+<h3>4.3 Autenticidade</h3>
+<p>Uma mensagem só é aceite se (i) a SLRS for válida para o anel <b>igual</b> ao <i>roster</i> assinado da época ativa nessa
+posição do registo — logo foi produzida por um membro ativo; (ii) a época do envelope for exatamente a ativa; (iii) no
+broker, trouxer um <i>token</i> por gastar da chave da época. Um externo é travado no broker (sem <i>token</i>) e, mesmo com um
+<i>token</i> roubado, por todos os membros (AUTH-4). A <b>revogação</b> abre uma época nova: a chave sai do anel e da lista de
+destinatários, a chave de <i>tokens</i> muda (os <i>tokens</i> por gastar deixam de valer) e o certificado mTLS deixa de ser
+aceite (AUTH-3). As provas de posse na inscrição impedem registar chaves alheias e a reutilização de convites (AUTH-1).
+<b>Alternativa:</b> listas de revogação (CRL/OCSP ou VLR) que reconhecem credenciais revogadas; em assinaturas anónimas isso
+exige que o verificador consiga reconhecer as assinaturas do revogado, o que quebra o anonimato passado. Com épocas, a
+revogação nunca precisa de reconhecer assinaturas.</p>
+
+<h3>4.4 Integridade</h3>
+<p>A AEAD protege o conteúdo e liga-o ao cabeçalho (época, kc); a SLRS cobre tipo, época, H(anel), H(<i>beacon</i>), kc e
+conteúdo, impedindo alterar o conteúdo e reaproveitar uma mensagem interior noutro envelope (INTEG-1). O registo é
+autenticado entrada a entrada: cada membro verifica números de sequência consecutivos e um token TSA sobre H(seq, tipo,
+corpo) com séries e horas crescentes, pelo que o broker não pode alterar, inserir, apagar nem reordenar entradas sem ser
+detetado. Mesmo com o broker e a TSA comprometidos, alterar um criptograma falha a AEAD (INTEG-2, INTEG-3). Os
+<i>rosters</i> são assinados e encadeados, e as resoluções são assinadas pelo Árbitro e verificadas com DLEQ. <b>Alternativa:</b>
+um MAC com chave de grupo garantiria integridade face a externos, mas qualquer membro poderia forjar mensagens «em nome
+de» outro e não haveria não-repúdio.</p>
+
+<h3>4.5 Selos temporais confiáveis e anti-<i>replay</i></h3>
+<p><b>Ordem.</b> Cada entrada do registo recebe da TSA um token Ed25519 <code>{série, hora, imprint, prev}</code> em que
+<code>prev</code> é o hash do token anterior (encadeamento Haber–Stornetta): a ordem («quem reportou primeiro») é
+verificável por qualquer membro e idêntica para todos (TIME-5). A TSA não pode antedatar nem inserir tokens sem partir a
+cadeia que os auditores já têm (TIME-4). A TSA só recebe hashes e nunca contacta membros. <b>Frescura.</b> Cada mensagem
+assinada inclui o último <i>beacon</i> da TSA (emitido a cada 5&nbsp;s). O <i>beacon</i> prova que a mensagem foi criada
+<b>depois</b> dele, e o token do broker prova que existia <b>antes</b> desse token. Rejeita-se a mensagem se o intervalo
+exceder 120&nbsp;s, o que impede mensagens pré-calculadas e <i>replays</i> tardios (TIME-3), e também se o período de
+observação terminar depois do carimbo. <b>Anti-replay</b> em quatro camadas (TIME-1/2): a cache de pacotes dos
+<i>mixes</i>; no broker, <i>tokens</i> de uso único e envelopes duplicados; nos membros, <code>report_id</code> único (vence o
+primeiro carimbo), etiquetas por relatório e ligação à época (uma mensagem de uma época antiga é rejeitada).</p>
+<div class="alt"><b class="t">Alternativas</b> RFC&nbsp;3161 «pura» (tokens não encadeados: uma TSA desonesta pode antedatar sem
+deixar rasto); ancoragem em <i>blockchain</i> (OpenTimestamps: verificável publicamente, mas com granularidade de minutos a horas e
+uma dependência externa); números de sequência do broker (não são independentes do broker). A TSA encadeada com
+<i>beacons</i> dá limites inferior e superior verificáveis com granularidade de segundos.</div>
+
+<h3>4.6 Responsabilização e não-repúdio</h3>
+<p>Numa disputa, o membro envia ao Árbitro (anonimamente) o <code>report_id</code>, a posição e o hash da entrada e a chave K
+do relatório. O Árbitro verifica a disputa (anel da época, uma por membro graças ao âmbito <code>dispute|report_id</code>:
+ACCT-4), obtém a entrada do broker, verifica o token TSA, decifra com K (o kc garante que é exatamente o texto que todos
+leram), volta a verificar a SLRS e, atingido o limiar de disputas (configurável; 1 por omissão), calcula
+P&nbsp;=&nbsp;E<sub>2</sub>&nbsp;−&nbsp;y·E<sub>1</sub>. Publica, cifrada para os membros, uma resolução assinada com a
+identidade, uma <b>prova DLEQ</b> (Chaum–Pedersen) de que log<sub>B</sub>Y&nbsp;=&nbsp;log<sub>E1</sub>(E<sub>2</sub>−P) e o registo
+de inscrição do membro. <b>Cada membro verifica tudo</b> (ACCT-1). O autor não pode repudiar: a soundness da SLRS garante
+que quem assinou conhece o x da chave depositada, o DLEQ garante que o depósito abre para P, e o próprio membro assinou na
+inscrição que P é a sua chave. Uma alegação de comprometimento da chave só é aceitável se a revogação tiver um carimbo anterior ao
+relatório. O Árbitro também não consegue incriminar ninguém: uma resolução redirigida para outro membro falha o DLEQ
+(ACCT-2), e sem K não chega sequer a ver o <i>escrow</i> de relatórios não disputados (ACCT-3).</p>
+<figure>
+<svg viewBox="0 0 760 232" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-size="9.2">
+  <defs><marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker></defs>
+  <g font-weight="700" text-anchor="middle" font-size="9.6">
+    <text x="55" y="14">Membro (disputa)</text><text x="165" y="14">Mix1 → Mix2</text><text x="295" y="14">Árbitro</text>
+    <text x="415" y="14">TSA</text><text x="515" y="14">FC</text><text x="615" y="14">Broker</text><text x="715" y="14">Membros</text>
+  </g>
+  <g stroke="#bbb" stroke-dasharray="3 3"><path d="M55,20 V226"/><path d="M165,20 V226"/><path d="M295,20 V226"/><path d="M415,20 V226"/><path d="M515,20 V226"/><path d="M615,20 V226"/><path d="M715,20 V226"/></g>
+  <g stroke="#444" stroke-width="1.1" fill="none">
+    <path d="M55,34 H162" marker-end="url(#s)"/><path d="M165,52 H292" marker-end="url(#s)"/>
+    <path d="M295,70 H412" marker-end="url(#s)"/><path d="M415,82 H298" marker-end="url(#s)"/>
+    <path d="M295,98 H512" marker-end="url(#s)"/><path d="M295,114 H612" marker-end="url(#s)"/>
+    <path d="M295,188 H612" marker-end="url(#s)"/><path d="M615,206 H712" marker-end="url(#s)"/>
+  </g>
+  <rect x="300" y="124" width="300" height="54" rx="5" fill="#fbf3ea" stroke="#c2410c"/>
+  <g fill="#222" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">
+    <text x="60" y="30">onion(ECIES_Árbitro{report_id, seq, H(env), motivo, K}, SLRS «dispute|id»)</text>
+    <text x="170" y="48">entregue anonimamente</text>
+    <text x="300" y="66">H(disputa)</text><text x="330" y="79">token (referência de frescura)</text>
+    <text x="300" y="94">rosters + registo de inscrição (públicos)</text>
+    <text x="300" y="110">GET entrada #seq (mTLS de serviço)</text>
+    <text x="306" y="137">verifica TSA da entrada · abre com K (kc ⇒ texto único)</text>
+    <text x="306" y="150">verifica SLRS e escrow · 1 disputa por membro (etiqueta)</text>
+    <text x="306" y="163">limiar atingido: P = E₂ − y·E₁ ; prova DLEQ(y; B,Y ; E₁, E₂−P)</text>
+    <text x="300" y="184">resolução assinada, cifrada para os membros ativos</text>
+    <text x="620" y="202">download</text>
+    <text x="752" y="222" text-anchor="end">cada membro verifica: assinatura do Árbitro · DLEQ · registo assinado pelo membro · anel</text>
+  </g>
+</svg>
+<figcaption>Figura 5 — Disputa e abertura. O disputante continua anónimo (a disputa não tem <i>escrow</i>); o Árbitro só consegue
+abrir porque recebeu K, e todos verificam a abertura.</figcaption>
+</figure>
+<div class="alt"><b class="t">Alternativas</b> Abertura por gestor de assinaturas de grupo (pode abrir tudo e em qualquer
+momento); <i>escrow</i> cifrado sem prova (o autor depositaria lixo e escaparia); assinaturas em anel rastreáveis
+(Fujisaki–Suzuki: só revelam a identidade em caso de dupla assinatura, o que não serve para disputas de conteúdo).
+<b>Extensão compatível:</b> partilhar y por k-de-m árbitros (ElGamal com limiar e Shamir), com decifração parcial e DLEQ por
+parte, para eliminar o Árbitro como ponto único de confiança.</div>
+
+<h3>4.7 Não-ligabilidade: nível adotado, custo e riscos residuais</h3>
+<p><b>Nível adotado: «por relatório».</b> (i) <b>Relatórios</b>: totalmente não-ligáveis entre si, mesmo do mesmo autor e
+mesmo depois de uma abertura. Cada relatório usa um âmbito próprio e aleatoriedade nova no <i>escrow</i>, pelo que dois
+relatórios do mesmo membro não partilham nenhum valor (UNLINK-2) e abrir um não liga o autor a nenhum outro (UNLINK-5).
+(ii) <b>Corroborações</b>: ligáveis <b>apenas</b> a outras corroborações do mesmo membro sobre o mesmo relatório e à etiqueta do
+seu autor. É o mínimo necessário para impedir a dupla corroboração e a auto-corroboração (UNLINK-4), e o que se aprende é só
+«é o mesmo membro anónimo». Entre relatórios diferentes são não-ligáveis (UNLINK-3). (iii) <b>Disputas</b>: idem, por
+relatório. (iv) <b>Revogação</b>: não revela nada sobre o passado (UNLINK-1), porque remove a chave do anel em vez de publicar um
+<i>token</i> de revogação.</p>
+<p><b>Custo.</b> Para conciliar a não-ligabilidade total dos relatórios com a dupla corroboração, a revogação e a responsabilização,
+abdicámos de assinaturas O(1): a SLRS cresce com n (§5). Com n&nbsp;=&nbsp;100, um relatório assinado ocupa ≈&nbsp;9,7&nbsp;KB e verifica-se
+em ≈&nbsp;0,67&nbsp;s, o que é aceitável para o volume de incidentes de uma federação. As alternativas «mais baratas» seriam
+pseudónimos por período, que tornam ligáveis todos os relatórios de um membro nesse período e fazem com que uma abertura
+revele os outros relatórios, ou pseudónimos fixos, sem qualquer não-ligabilidade.</p>
+<p><b>Riscos residuais.</b> (1) <i>Conjunto de anonimato</i> = n membros ativos. Numa federação pequena, ou quando só alguns
+membros poderiam ter observado um incidente (ponto de observação, ASN de destino), o conjunto efetivo é menor. O próprio
+conteúdo (indicadores) pode identificar o observador, e o esquema estrito rejeita campos extra para não abrir canais laterais
+(OPS-6). (2) <i>Conluio</i>: se n−1 membros conspirarem, identificam o último. O Árbitro em conluio com um membro, que lhe dá K,
+pode abrir qualquer relatório (mitigação: árbitros com limiar k-de-m, limiar de disputas &gt;&nbsp;1, auditoria das resoluções). (3) O
+FC poderia inscrever chaves fantoche e reduzir o anonimato efetivo; mitigação: o <i>roster</i> é público e cada registo tem a
+assinatura do membro, o que permite auditar a lista. (4) Um membro que volte a inscrever-se com outra chave poderia
+corroborar de novo relatórios antigos; a política do FC tem de proibir reinscrições do mesmo operador sem revisão. (5) <i>Tempo</i>:
+pouco tráfego dá lotes pequenos nos <i>mixes</i> (§4.8).</p>
+
+<h3>4.8 Metadados de rede</h3>
+<p>O endereço IP de origem anularia o anonimato aplicacional se os membros submetessem diretamente ao broker. Por isso:
+(i) <b>todas</b> as submissões (relatórios, corroborações, disputas) atravessam uma cascata de dois <i>mixes</i> com cifra em
+camadas (ECIES), em que o Mix1 vê o IP mas só um blob dirigido ao Mix2 e o Mix2 vê o destino mas não a origem; (ii) os pacotes
+têm <b>tamanho fixo</b> por época, pelo que nenhum tipo de mensagem se distingue pelo tamanho (NET-2); (iii) cada nó funciona como
+<i>pool mix</i> com rondas aleatórias (1&nbsp;s&nbsp;±&nbsp;50&nbsp;%), saída antecipada a partir de 3 pacotes, atraso extra aleatório e
+<b>baralhamento</b> (NET-3); (iv) a cache de pacotes impede <i>replays</i> de etiquetagem; (v) há <b>tráfego de cobertura</b>,
+indistinguível no Mix1 e descartado no Mix2; (vi) os <i>downloads</i> são uniformes, porque todos descarregam tudo, e os <i>tokens</i>
+são pedidos em bloco no início da época; (vii) com o TLS&nbsp;1.3 e ligações por IP (sem SNI), um observador passivo não vê nem
+certificados nem conteúdos. <b>Riscos/alternativas:</b> um adversário global com pouco tráfego pode correlacionar tempos, o que
+se mitiga com mais cobertura (Loopix/Nym) e <i>mixes</i> operados por organizações diferentes. O Tor dá um conjunto de anonimato maior e baixa
+latência, mas não faz <i>batching</i> e é vulnerável à correlação de tempos; numa implantação real seria uma camada útil
+<i>por baixo</i> da cascata. As DC-nets dão anonimato incondicional, mas custam O(n²) e são frágeis a perturbação.</p>
+
+<h2>5. Implementação, verificação e avaliação</h2>
+<p><b>Implementação.</b> ≈&nbsp;6&nbsp;200 linhas de Python&nbsp;3.13 (mais a consola web e os testes). Usamos só duas bibliotecas
+criptográficas: <code>cryptography</code> (X25519, Ed25519, AES-GCM, HKDF, scrypt, RSA, X.509, TLS) e PyNaCl/libsodium, para as
+operações no grupo edwards25519. A SLRS, o DLEQ, o RSA cego (verificado pela implementação PSS da biblioteca), a cifra
+multi-destinatário, os tokens encadeados e a cascata <i>onion</i> foram construídos sobre essas primitivas. Os seis serviços correm como
+processos independentes (HTTPS da biblioteca padrão, TLS&nbsp;1.3 obrigatório) e autorizam cada <i>endpoint</i> pela impressão digital
+do certificado do par. Todo o JSON assinado é canónico, os hashes têm separação de domínio e prefixos de comprimento, os pontos e
+escalares recebidos são validados e os segredos são comparados em tempo constante. O <i>padding</i> e o esquema estrito são
+verificados em ambos os lados.</p>
+<p><b>Verificação.</b> A pedido, construímos três formas de confirmar que tudo é executado como deve e que a informação só passa por
+onde deve:</p>
+<ol>
+<li><b>Auditoria automática</b> (<code>python -m siren audit</code>): cria uma federação nova (6 serviços em processos separados,
+6 operadores) e corre o cenário completo — relatórios, corroborações, um membro offline que recupera tudo, um relatório falso, uma
+disputa, a revogação — e mais de 20 ataques. Avalia <b>40 verificações em 9 grupos</b>, cada uma com evidência (código HTTP
+devolvido pelo serviço, motivo de rejeição calculado por cada membro, capturas de rede, <i>leak scan</i>).
+Resultado: <span class="ok">40/40 em ≈&nbsp;30&nbsp;s</span>. Uma <b>escuta passiva</b> (proxy TCP) confirma que só passam registos
+TLS&nbsp;1.3. Um <b>leak scan</b> lê <i>tudo</i> o que cada servidor guardou ou registou (estado, logs, registo, cadeia TSA, mixes,
+saída dos processos) e confirma que nenhum conteúdo nem identidade de autor aparece, com controlos positivos que provam que o
+scanner deteta o que lá está legitimamente.</li>
+<li><b>Testes</b> (<code>pytest</code>): 40 testes unitários e de protocolo (primitivas, esquema, <i>padding</i>, pipeline de
+verificação em memória) e um teste de sistema que executa a auditoria contra os serviços reais.</li>
+<li><b>Consola de monitorização</b> (<code>python -m siren console --fresh</code>, Figuras 3 e 4): cada componente regista, para cada
+mensagem, <i>o que consegue ver</i> (origem do seu ponto de vista, identidade conhecida, conteúdo visível, campos em claro), e a
+consola correlaciona as observações por <i>digest</i> para mostrar o caminho real de cada mensagem. Inclui ainda a perspetiva e as
+rejeições de cada membro, a tabela «quem vê o quê» construída com os dados realmente guardados, um cenário guiado e o
+<i>leak scan</i> da federação ativa. As observações só têm metadados, o que o próprio <i>leak scan</i> verifica.</li>
+</ol>
+<table>
+<tr><th style="width:18%">Requisito</th><th>Mecanismos</th><th style="width:22%">Verificações</th></tr>
+<tr><td>Confidencialidade</td><td>cifra multi-destinatário por época, compromisso de chave, TLS&nbsp;1.3, <i>padding</i> uniforme</td><td>CONF-1…4</td></tr>
+<tr><td>Anonimato</td><td>SLRS sobre o <i>roster</i> completo, <i>mixes</i>, <i>tokens</i> cegos, corroborações e disputas sem <i>escrow</i></td><td>ANON-1…5, NET-1</td></tr>
+<tr><td>Autenticidade</td><td>anel = <i>roster</i> assinado, prova de posse, <i>tokens</i> e épocas, mTLS</td><td>AUTH-1…5</td></tr>
+<tr><td>Integridade</td><td>AEAD, SLRS sobre todos os campos, registo carimbado e encadeado</td><td>INTEG-1…3, OPS-6</td></tr>
+<tr><td>Selos temporais</td><td>TSA encadeada, <i>beacons</i>, deduplicação em 4 camadas</td><td>TIME-1…5</td></tr>
+<tr><td>Responsabilização</td><td><i>escrow</i> verificável, DLEQ, registos de inscrição assinados pelo membro</td><td>ACCT-1…4</td></tr>
+<tr><td>Não-ligabilidade</td><td>etiquetas por âmbito, aleatoriedade nova no <i>escrow</i>, revogação por época</td><td>UNLINK-1…5</td></tr>
+<tr><td>Metadados de rede</td><td>cascata de 2 <i>mixes</i>, tamanho fixo, <i>pool</i> e baralhamento, cobertura</td><td>NET-1…3, CONF-3</td></tr>
+<tr><td>Operação</td><td>inscrição, entrega a todos, membro offline, contagem consistente, formato JSON</td><td>OPS-1…6</td></tr>
+</table>
+<p class="small muted" style="text-align:center;margin-top:-3pt">Tabela 2 — Rastreabilidade requisito → mecanismos → verificações da auditoria.</p>
+<table>
+<tr><th>Ataque simulado</th><th style="width:22%">Quem trava</th><th>Motivo observado</th></tr>
+<tr><td>Relatório de externo (sem <i>token</i> / com <i>token</i> roubado)</td><td>broker / todos os membros</td><td>403 «malformed admission token» / «invalid ring signature»</td></tr>
+<tr><td>Membro deposita a chave de outro (<i>framing</i>)</td><td>todos os membros</td><td>«invalid ring signature»</td></tr>
+<tr><td>Anel reduzido a 2 membros</td><td>todos os membros</td><td>«signature ring is not the active roster»</td></tr>
+<tr><td>Dupla corroboração / auto-corroboração</td><td>todos os membros</td><td>etiqueta repetida / igual à do autor</td></tr>
+<tr><td>Chaves diferentes para metade dos membros</td><td>membros afetados</td><td>«key commitment mismatch» (os restantes leem o mesmo texto)</td></tr>
+<tr><td><i>Replay</i>: envelope, pacote onion, <i>token</i>, relatório, corroboração, época antiga</td><td>broker / Mix1 / membros</td><td>409 duplicado · 409 cache · 403 gasto · id repetido · etiqueta · época</td></tr>
+<tr><td><i>Beacon</i> antigo (mensagem pré-calculada)</td><td>todos os membros</td><td>«stale message: created 27 s before…»</td></tr>
+<tr><td>Bit alterado / TSA forjada / reordenação / remoção / <i>roster</i> alterado</td><td>todos os membros</td><td>TSA inválida · AEAD falha · lacuna de sequência · assinatura FC</td></tr>
+<tr><td>Revogado: ler, pedir <i>tokens</i>, publicar</td><td>broker, FC, membros</td><td>403 / sem <i>wrap</i> · 403 · 409 época antiga · 403 <i>token</i></td></tr>
+<tr><td>Árbitro redirige a abertura para outro membro</td><td>todos os membros</td><td>«DLEQ proof of correct opening is invalid»</td></tr>
+</table>
+<p class="small muted" style="text-align:center;margin-top:-3pt">Tabela 3 — Alguns dos ataques executados pela auditoria e o comportamento observado.</p>
+<figure><img class="shot" src="img/consola_fluxos.png" alt="Consola: fluxos">
+<figcaption>Figura 3 — Consola, separador «Fluxos»: o broker guardou uma submissão vinda do Mix&nbsp;2 («anonymous: only the last mix is
+visible»; conteúdo opaco); à direita, o caminho completo da mesma mensagem (membro → Mix1 → Mix2 → broker), correlacionado por <i>digest</i>.</figcaption></figure>
+<figure><img class="shot" src="img/consola_quem_ve.png" alt="Consola: quem vê o quê">
+<figcaption>Figura 4 — «Quem vê o quê» para um relatório: todos os membros ativos leem, só o autor sabe que é seu, nenhuma
+infraestrutura lê nem identifica; em baixo, o JSON exato que o broker guardou (truncado).</figcaption></figure>
+<p><b>Desempenho</b> (Python&nbsp;3.13 + libsodium, portátil; mediana de 3 execuções).</p>
+<table>
+<tr><th>n membros</th><th>5</th><th>10</th><th>25</th><th>50</th><th>100</th><th>200</th></tr>
+<tr><td>assinatura de relatório (B, JSON)</td><td>734</td><td>1&nbsp;204</td><td>2&nbsp;614</td><td>4&nbsp;964</td><td>9&nbsp;664</td><td>19&nbsp;064</td></tr>
+<tr><td>assinar / verificar relatório (ms)</td><td>32 / 33</td><td>64 / 67</td><td>166 / 169</td><td>332 / 331</td><td>671 / 669</td><td>1&nbsp;340 / 1&nbsp;342</td></tr>
+<tr><td>assinar / verificar corroboração (ms)</td><td>16 / 17</td><td>32 / 33</td><td>81 / 83</td><td>164 / 166</td><td>328 / 331</td><td>673 / 663</td></tr>
+<tr><td>envelope no broker / pacote onion (KB)</td><td>9,8 / 12,1</td><td>10,2 / 13,1</td><td>13,8 / 16,1</td><td>18,1 / 21,1</td><td>28,0 / 31,1</td><td>47,9 / 51,1</td></tr>
+</table>
+<p class="small muted" style="text-align:center;margin-top:-3pt">Tabela 4 — Custos em função do tamanho da federação. RSA cego 2048: cegar 0,7&nbsp;ms, assinar (FC) 10,4&nbsp;ms, finalizar e verificar &lt;&nbsp;0,1&nbsp;ms; a cifra multi-destinatário custa &lt;&nbsp;1&nbsp;ms por destinatário.</p>
+
+<h2>6. Limitações e trabalho futuro</h2>
+<ul>
+<li><b>Protótipo:</b> os serviços correm em <code>localhost</code>; o <i>setup</i> gera todas as chaves num só sítio (em produção, cada
+serviço geraria o seu par e enviaria um CSR); a CA raiz deveria estar offline; o <i>trust bundle</i> seria distribuído fora de banda.</li>
+<li><b>Escalabilidade:</b> a SLRS e as <i>wraps</i> crescem com n. Para milhares de membros, migraríamos para credenciais anónimas
+(BBS+) com <i>escrow</i> verificável, que são O(1), e para MLS na distribuição de chaves, mantendo a abertura dependente de K.</li>
+<li><b>Árbitro único:</b> partilhar y por k-de-m árbitros (ElGamal com limiar e DLEQ por parte) e exigir um limiar de disputas maior
+que 1 reduziria o poder de um Árbitro curioso em conluio com um membro.</li>
+<li><b>Negação de serviço seletiva:</b> um remetente malicioso pode pôr <i>wraps</i> inválidas para alguns membros (o compromisso de
+chave impede que leiam um texto <i>diferente</i>, mas não que deixem de ler). O membro afetado deteta-o e pode denunciá-lo por disputa;
+uma prova de cifra correta para todos (<i>verifiable encryption</i>) eliminaria o problema, com custo O(n) adicional.</li>
+<li><b>Rede:</b> com pouco tráfego, os lotes dos <i>mixes</i> são pequenos; é preciso mais tráfego de cobertura e <i>mixes</i> independentes,
+ou usar Tor ou Nym por baixo da cascata.</li>
+<li><b>Histórico:</b> um membro novo não lê relatórios anteriores à sua entrada (secrecidade retroativa); se a federação o quiser, um
+membro pode re-embrulhar K para os novos membros.</li>
+</ul>
+
+<h2 style="margin-top:6pt">Referências</h2>
+<ol class="refs two">
+<li>Abe, Ohkubo, Suzuki. <i>1-out-of-n signatures from a variety of keys</i>. ASIACRYPT 2002.</li>
+<li>Liu, Wei, Wong. <i>Linkable spontaneous anonymous group signature for ad hoc groups</i>. ACISP 2004.</li>
+<li>Cramer, Damgård, Schoenmakers. <i>Proofs of partial knowledge</i>. CRYPTO 1994.</li>
+<li>Chaum, Pedersen. <i>Wallet databases with observers</i>. CRYPTO 1992.</li>
+<li>Camenisch, Shoup. <i>Practical verifiable encryption and decryption of discrete logarithms</i>. CRYPTO 2003.</li>
+<li>Boneh, Boyen, Shacham. <i>Short group signatures</i>. CRYPTO 2004; Boneh, Shacham. <i>Group signatures with verifier-local revocation</i>. CCS 2004.</li>
+<li>RFC 9474 — RSA Blind Signatures (2023); Davidson et al. <i>Privacy Pass</i>. PETS 2018.</li>
+<li>RFC 3161 — Time-Stamp Protocol; Haber, Stornetta. <i>How to time-stamp a digital document</i>. J. Cryptology 1991.</li>
+<li>RFC 9180 (HPKE); RFC 9380 (Hashing to Elliptic Curves); RFC 9420 (MLS); RFC 8446 (TLS 1.3).</li>
+<li>Len, Grubbs, Ristenpart. <i>Partitioning oracle attacks</i>. USENIX Sec. 2021; Albertini et al. <i>How to abuse and fix authenticated encryption without key commitment</i>. USENIX Sec. 2022.</li>
+<li>Chaum. <i>Untraceable electronic mail, return addresses and digital pseudonyms</i>. CACM 1981; Piotrowska et al. <i>Loopix</i>. USENIX Sec. 2017.</li>
+<li>Whyte, Weimerskirch et al. <i>A security credential management system for V2V communications</i>. IEEE VNC 2013.</li>
+</ol>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+ "core": {
+  "federation": "SIREN-IXP-Federation",
+  "member_id": "isp-mallory",
+  "name": "Mallory Networks (malicious in demo)",
+  "asn": 64505,
+  "sign_pk": "MLeZqEWw7pXOZ7ywNEJUcpoyKNIxs+zOTd92fOpJDjU=",
+  "enc_pk": "e1HmwQXOccAbf302RsqJGAhk9SbHwuAtbID5Es7dQVI="
+ },
+ "member_sig": {
+  "R": "HP/wuDgp6BDsLieNw40bkoc3g7nfJ22Ubkrefrqy10Y=",
+  "s": "GMOtGgfOQTCVDYKVh98kfQ5MKbZGWPURw/xSH48Eags="
+ },
+ "cert_fp": "c17da2ae2c104589cfa415959e9519bfd98bcdf659a6fdcc7d9aff0492ee34f6",
+ "enrolled_at": "2026-11-11T16:09:40.891119Z",
+ "fc_sig": "B9XqL7RKp0D9prA2X8ocQsUvVPwc3Zzi+tvaFoSrm1pXVXHCDx8/o1zoKYqBAic/YUjrn8fggFNP476IdLFfDw=="
+}

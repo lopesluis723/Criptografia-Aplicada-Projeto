@@ -1,0 +1,481 @@
+{
+ "members": {
+  "isp-atlantico": {
+   "member_id": "isp-atlantico",
+   "name": "Atlantico Telecom (ISP)",
+   "asn": 64500,
+   "sign_pk": "Ypp2qeC9PDCwrdemWORvGFOYHzWj9J5LiqNFcM1Ww0U=",
+   "enc_pk": "6FlSVgBbTu0MfLmi0geeOumh35NWnkH/KnuS9g1PSGU=",
+   "cert_fp": "c6587183fbd7327bf99b1419d0677297e2074d2430f29fafe9586a1af7f7cb77",
+   "status": "active",
+   "enrolled_at": "2026-11-11T16:09:40.234425Z",
+   "record": {
+    "core": {
+     "federation": "SIREN-IXP-Federation",
+     "member_id": "isp-atlantico",
+     "name": "Atlantico Telecom (ISP)",
+     "asn": 64500,
+     "sign_pk": "Ypp2qeC9PDCwrdemWORvGFOYHzWj9J5LiqNFcM1Ww0U=",
+     "enc_pk": "6FlSVgBbTu0MfLmi0geeOumh35NWnkH/KnuS9g1PSGU="
+    },
+    "member_sig": {
+     "R": "SDjSQ3rARq3QZCTIxcWL9eO84AqTMADPYwGqqa1BN1A=",
+     "s": "dgYCszyf2V45DGuz03KplJbVdnYjQ4PujnpjxZ5SyQM="
+    },
+    "cert_fp": "c6587183fbd7327bf99b1419d0677297e2074d2430f29fafe9586a1af7f7cb77",
+    "enrolled_at": "2026-11-11T16:09:40.234425Z",
+    "fc_sig": "8Sy3CXQ/PDkHunoDm/JnpTbfRpQRHGMgNu3lNHP0w9UvCVA5fiILOxcgg/13AqgZZalc3u75XofwZI1Pqn7OAg=="
+   }
+  },
+  "campus-braga": {
+   "member_id": "campus-braga",
+   "name": "Braga Campus Network",
+   "asn": 64501,
+   "sign_pk": "rFe3PVt6Ary7M1TnrzIGRQP5hwhbH471Qgp0QVbyf8k=",
+   "enc_pk": "fHRb6PgAQBGtoB1dzI8w+7AEX/CqsBI8TKPyllfVvw4=",
+   "cert_fp": "b6c13d4fc3c1aa186ed3cf25692b6819a32de8afe4391240f962d8342472a128",
+   "status": "active",
+   "enrolled_at": "2026-11-11T16:09:40.371535Z",
+   "record": {
+    "core": {
+     "federation": "SIREN-IXP-Federation",
+     "member_id": "campus-braga",
+     "name": "Braga Campus Network",
+     "asn": 64501,
+     "sign_pk": "rFe3PVt6Ary7M1TnrzIGRQP5hwhbH471Qgp0QVbyf8k=",
+     "enc_pk": "fHRb6PgAQBGtoB1dzI8w+7AEX/CqsBI8TKPyllfVvw4="
+    },
+    "member_sig": {
+     "R": "nlPsdgSeDboXqwmHCIspqm8Dy9jh78Q6AuDSrXZp8K8=",
+     "s": "leJocOpx7UB5NxT6wZ+hMKGhzxk4It4er0dGbM1Iggs="
+    },
+    "cert_fp": "b6c13d4fc3c1aa186ed3cf25692b6819a32de8afe4391240f962d8342472a128",
+    "enrolled_at": "2026-11-11T16:09:40.371535Z",
+    "fc_sig": "ebQzUH7yHbUQrImg4c9pvVJ8nIvUcTbnvew40YacHFWXyUaMkZsq86+77CCegD+32Gv+kwj/hguGBwNvfJGDCg=="
+   }
+  },
+  "enterprise-norte": {
+   "member_id": "enterprise-norte",
+   "name": "Norte Enterprise Network",
+   "asn": 64502,
+   "sign_pk": "Dwlj3pfxjMvsLwbb2sTWkGXBSLjdOlWTaufTaYaA0yo=",
+   "enc_pk": "t2udxca3eeNTQpckJrfdmPs2Zzot7XrNhQFfglKIiCI=",
+   "cert_fp": "d5bcf4863220b6925e8bdff5152ee169804ba4386b88727ec55543d0b4fd6cf2",
+   "status": "active",
+   "enrolled_at": "2026-11-11T16:09:40.524340Z",
+   "record": {
+    "core": {
+     "federation": "SIREN-IXP-Federation",
+     "member_id": "enterprise-norte",
+     "name": "Norte Enterprise Network",
+     "asn": 64502,
+     "sign_pk": "Dwlj3pfxjMvsLwbb2sTWkGXBSLjdOlWTaufTaYaA0yo=",
+     "enc_pk": "t2udxca3eeNTQpckJrfdmPs2Zzot7XrNhQFfglKIiCI="
+    },
+    "member_sig": {
+     "R": "DqxTLsPOfa24P9TTloMEWvgwmUi0pRXN7BnfccCOx1s=",
+     "s": "vAYC1FZJIIm9o/hkGBWPpS73HSy6Qtr7xGghfYBO2gI="
+    },
+    "cert_fp": "d5bcf4863220b6925e8bdff5152ee169804ba4386b88727ec55543d0b4fd6cf2",
+    "enrolled_at": "2026-11-11T16:09:40.524340Z",
+    "fc_sig": "18lyjGnYAvwJcB8uITS76FnHTaC6roVG8Ido/8b/SNY6js2CijJvCD/4Dn576bFupy6snc9jYgKzVWDvOO1FBA=="
+   }
+  },
+  "isp-litoral": {
+   "member_id": "isp-litoral",
+   "name": "Litoral Fibra (ISP)",
+   "asn": 64503,
+   "sign_pk": "KeIN+1emqxaVF+omo1YVjOrjHwqnb7xl7HNMO25Gv1Y=",
+   "enc_pk": "7yqIo8bjmQ62Lpf5CTdFF7WoyoHbtZdoSly/nS2OWGA=",
+   "cert_fp": "3dc902919c98c62be303cdb3c806c8f8f0b94f5266e202db5e8479a2bc1f9519",
+   "status": "active",
+   "enrolled_at": "2026-11-11T16:09:40.620649Z",
+   "record": {
+    "core": {
+     "federation": "SIREN-IXP-Federation",
+     "member_id": "isp-litoral",
+     "name": "Litoral Fibra (ISP)",
+     "asn": 64503,
+     "sign_pk": "KeIN+1emqxaVF+omo1YVjOrjHwqnb7xl7HNMO25Gv1Y=",
+     "enc_pk": "7yqIo8bjmQ62Lpf5CTdFF7WoyoHbtZdoSly/nS2OWGA="
+    },
+    "member_sig": {
+     "R": "l5jDng3Eli5SyZgqOZs5Mskz6DQ40fk7XJigjva5UVU=",
+     "s": "BmO7wf2N+jNzKZ+unBPJ1fyfV1/F3mcVShoO0tdgOQs="
+    },
+    "cert_fp": "3dc902919c98c62be303cdb3c806c8f8f0b94f5266e202db5e8479a2bc1f9519",
+    "enrolled_at": "2026-11-11T16:09:40.620649Z",
+    "fc_sig": "YcQwystletyLXWZ3t3Q6n8IIlCs3OHLebZtYDBZDx94pUyaoE8zV2dJPetCJv8a1ApSiFLxjiOnEs/t8lAGNDw=="
+   }
+  },
+  "datacenter-sul": {
+   "member_id": "datacenter-sul",
+   "name": "Sul Datacenter",
+   "asn": 64504,
+   "sign_pk": "Q1kR495k2CcR80ekE9j3SDPR6d0zHakzl0KBA9HcJvk=",
+   "enc_pk": "Kju0/fVbzRv28jUQDy3XwHXC49cJ0bzuKQtqJ2+BPwA=",
+   "cert_fp": "c6a7f10e13bb5c772d5340898b7803711071b7e9869e72c23330697722643baf",
+   "status": "active",
+   "enrolled_at": "2026-11-11T16:09:40.779124Z",
+   "record": {
+    "core": {
+     "federation": "SIREN-IXP-Federation",
+     "member_id": "datacenter-sul",
+     "name": "Sul Datacenter",
+     "asn": 64504,
+     "sign_pk": "Q1kR495k2CcR80ekE9j3SDPR6d0zHakzl0KBA9HcJvk=",
+     "enc_pk": "Kju0/fVbzRv28jUQDy3XwHXC49cJ0bzuKQtqJ2+BPwA="
+    },
+    "member_sig": {
+     "R": "ADqgFbPcfXm3ypqLDo6YHywT5J62ke9jqbQfpPA1H8Q=",
+     "s": "d0V0Jx7nhRUMdHPO91kvMyyrCU4LNJ9zV58kNgFg3QU="
+    },
+    "cert_fp": "c6a7f10e13bb5c772d5340898b7803711071b7e9869e72c23330697722643baf",
+    "enrolled_at": "2026-11-11T16:09:40.779124Z",
+    "fc_sig": "paFiJp0Ba4TXdlG1wiCqJ4tLvVDJcPRTOdNGWPTNxFpHMvyi7FkKXPgHSTLfK9Uai07/if6C/Ym/RjfdYZfxAw=="
+   }
+  },
+  "isp-mallory": {
+   "member_id": "isp-mallory",
+   "name": "Mallory Networks (malicious in demo)",
+   "asn": 64505,
+   "sign_pk": "MLeZqEWw7pXOZ7ywNEJUcpoyKNIxs+zOTd92fOpJDjU=",
+   "enc_pk": "e1HmwQXOccAbf302RsqJGAhk9SbHwuAtbID5Es7dQVI=",
+   "cert_fp": "c17da2ae2c104589cfa415959e9519bfd98bcdf659a6fdcc7d9aff0492ee34f6",
+   "status": "active",
+   "enrolled_at": "2026-11-11T16:09:40.891119Z",
+   "record": {
+    "core": {
+     "federation": "SIREN-IXP-Federation",
+     "member_id": "isp-mallory",
+     "name": "Mallory Networks (malicious in demo)",
+     "asn": 64505,
+     "sign_pk": "MLeZqEWw7pXOZ7ywNEJUcpoyKNIxs+zOTd92fOpJDjU=",
+     "enc_pk": "e1HmwQXOccAbf302RsqJGAhk9SbHwuAtbID5Es7dQVI="
+    },
+    "member_sig": {
+     "R": "HP/wuDgp6BDsLieNw40bkoc3g7nfJ22Ubkrefrqy10Y=",
+     "s": "GMOtGgfOQTCVDYKVh98kfQ5MKbZGWPURw/xSH48Eags="
+    },
+    "cert_fp": "c17da2ae2c104589cfa415959e9519bfd98bcdf659a6fdcc7d9aff0492ee34f6",
+    "enrolled_at": "2026-11-11T16:09:40.891119Z",
+    "fc_sig": "B9XqL7RKp0D9prA2X8ocQsUvVPwc3Zzi+tvaFoSrm1pXVXHCDx8/o1zoKYqBAic/YUjrn8fggFNP476IdLFfDw=="
+   }
+  }
+ },
+ "invites": {
+  "129e1f8a0548394c4ab189278120948f539f4be2340cea64ad7d6e5398f63c2f": {
+   "member_id": "isp-atlantico",
+   "name": "Atlantico Telecom (ISP)",
+   "asn": 64500,
+   "expires": 1795018180.219158,
+   "used": true
+  },
+  "59d575fa89508fe8b42ed9bcf4a8438e9f0841e358e73f5757d606cc520b03da": {
+   "member_id": "campus-braga",
+   "name": "Braga Campus Network",
+   "asn": 64501,
+   "expires": 1795018180.364295,
+   "used": true
+  },
+  "57deee41186ff13f26841e15badcc3e369e70bb6d8aaf51ace2d57b0b9c32abd": {
+   "member_id": "enterprise-norte",
+   "name": "Norte Enterprise Network",
+   "asn": 64502,
+   "expires": 1795018180.5166929,
+   "used": true
+  },
+  "75eda981ea8e214fe39b1212b1d3db080ee38aa8c1040a9587950d15d9390b7b": {
+   "member_id": "isp-litoral",
+   "name": "Litoral Fibra (ISP)",
+   "asn": 64503,
+   "expires": 1795018180.612562,
+   "used": true
+  },
+  "143e7ba2c84a504087c7f8e3bc4a4282d3e1685485b41a577824a8cedd0fafcd": {
+   "member_id": "datacenter-sul",
+   "name": "Sul Datacenter",
+   "asn": 64504,
+   "expires": 1795018180.76981,
+   "used": true
+  },
+  "d090e5b593e82f92b9e89abbf413968d00a4d9ce8fd36410911d82073d71b2e9": {
+   "member_id": "isp-mallory",
+   "name": "Mallory Networks (malicious in demo)",
+   "asn": 64505,
+   "expires": 1795018180.882972,
+   "used": true
+  }
+ },
+ "epoch": 7,
+ "rosters": [
+  {
+   "type": "roster",
+   "federation": "SIREN-IXP-Federation",
+   "epoch": 1,
+   "issued_at": "2026-11-11T16:09:39.885564Z",
+   "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+   "reason": "genesis",
+   "members": [],
+   "revoked": [],
+   "token_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArC0wqnCrUl9DNy2OmQgi\nK93fypd0+DVWWLdLqLVLOuR3qMH2pJMRwo+0YpM/HvnBNGpHUTwnSx52frg0TK3t\nscGU+WPLJtG9CimUGhfr9CqOWVyXyri86JerRUaUKSKb3J4BmmZU+DY6YjPzwhka\nlivmreNdxhJS3d8dKCqjtODvh9i8CWIonXB7C4P9DfmpeYlrpvnPQJ07dpYuUeby\nzdCDrr+FrN1VrCyOd8wwErB082f7cZnrLHhQBw5GI6jsFQ8X68SemRLmodXRUGFl\nxcV96X/KK4rJI3w4mZv1GozDsfJ4uTb7Js4Zz4in8T9FhpC3hP8q/+UfKbDGFuVi\nbQIDAQAB\n-----END PUBLIC KEY-----\n",
+   "sig": "Ve3QF/QnCUaoor1LUV7rkpuEoyu7+qTt8oQoX48CCKzOlxtFyT24U8IkEVMbh5K8tRB4vyygxHzriDFBGtUQBw=="
+  },
+  {
+   "type": "roster",
+   "federation": "SIREN-IXP-Federation",
+   "epoch": 2,
+   "issued_at": "2026-11-11T16:09:40.291303Z",
+   "prev_hash": "1cb8f312a73c25389d58a97ce223387f1af1235a2d2959e2cec42b88cd72e449",
+   "reason": "enroll isp-atlantico",
+   "members": [
+    {
+     "member_id": "isp-atlantico",
+     "name": "Atlantico Telecom (ISP)",
+     "asn": 64500,
+     "sign_pk": "Ypp2qeC9PDCwrdemWORvGFOYHzWj9J5LiqNFcM1Ww0U=",
+     "enc_pk": "6FlSVgBbTu0MfLmi0geeOumh35NWnkH/KnuS9g1PSGU=",
+     "cert_fp": "c6587183fbd7327bf99b1419d0677297e2074d2430f29fafe9586a1af7f7cb77"
+    }
+   ],
+   "revoked": [],
+   "token_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAly6uQC+DpX7X/VpD9u8H\nqLzlJNU+N8Z/YSvbOQlX17ns5jcMuXcC4fLca2uYt6I43tWyOkSE2O1tGVubK4rM\nbEHnVnHGWgT0y6RPMQGMlyz8oVqdYbWQXXbeLgyVl+JVkELwrKvHckK6FNbCeeIX\nQuVjr458z+S0+/yPeR5O8KEMrAjbcOMtze3PHVQDSz7dZE91ZFYRokNO/51cf5Yh\nVNVMV5gx4GY37YqC6VrT0zxWkZUihv9C1GTy50jrXhW0JUYayAdhtPqgC4auMuMp\n3k2dzrWHL/f6zv4xR09vTKgHFMvXjVA3WQEz5jE+yLzdHTNzv6TlsLUzZUU1Lxh8\n+wIDAQAB\n-----END PUBLIC KEY-----\n",
+   "sig": "423OpNxC6zo5uyAfLfaYcI53xuxdt77ozpDa1HKGju9n3mDqCTcHlvubiz2x7wkVPomEKQSj1CJjWmohFLoHBg=="
+  },
+  {
+   "type": "roster",
+   "federation": "SIREN-IXP-Federation",
+   "epoch": 3,
+   "issued_at": "2026-11-11T16:09:40.440488Z",
+   "prev_hash": "b9f0cea7021902d371fd83d28d7c52f692e6ddd9a0826cd14b6226997dc1f624",
+   "reason": "enroll campus-braga",
+   "members": [
+    {
+     "member_id": "campus-braga",
+     "name": "Braga Campus Network",
+     "asn": 64501,
+     "sign_pk": "rFe3PVt6Ary7M1TnrzIGRQP5hwhbH471Qgp0QVbyf8k=",
+     "enc_pk": "fHRb6PgAQBGtoB1dzI8w+7AEX/CqsBI8TKPyllfVvw4=",
+     "cert_fp": "b6c13d4fc3c1aa186ed3cf25692b6819a32de8afe4391240f962d8342472a128"
+    },
+    {
+     "member_id": "isp-atlantico",
+     "name": "Atlantico Telecom (ISP)",
+     "asn": 64500,
+     "sign_pk": "Ypp2qeC9PDCwrdemWORvGFOYHzWj9J5LiqNFcM1Ww0U=",
+     "enc_pk": "6FlSVgBbTu0MfLmi0geeOumh35NWnkH/KnuS9g1PSGU=",
+     "cert_fp": "c6587183fbd7327bf99b1419d0677297e2074d2430f29fafe9586a1af7f7cb77"
+    }
+   ],
+   "revoked": [],
+   "token_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArL+H/xezyHe4EdxL8b6n\n2GauccIWeNjwlnUH25wt3gjS1bWj3QT0i+Ky1tCWhtjP+A9eX4KkzDDeE3LukyHp\nrMaO+itfuL9cSAWMbh4UMwy94dOzEttR8WQpznK08sHwRKgxdaZeyyyzVfnhukri\nyu41jLq2UvsA9Hc+VlDJBSi9UnLVaaEiIWBpY5A2jNFiNDS3k3hCstbsZp3hFg2l\nGw1/Z99K3WvAlPUOPKWy6wKBG6aibWYZfoyKWxp64ksfkuHBakW0fZuNV+LuXK8c\nNl8hO4dv2lqdGkqMLmrHiUPNOQnhBANTMvZCg8f30PAF77FsJ2h9N/bTeHWY6jur\ntQIDAQAB\n-----END PUBLIC KEY-----\n",
+   "sig": "mVf4W7/MuhyUjpEL6VaYopDTbLaL3jBCcpRF9UrNSLUTBDt8utoVlK9WytPJht0IG72TNzcI8mSqoET5nhZVCg=="
+  },
+  {
+   "type": "roster",
+   "federation": "SIREN-IXP-Federation",
+   "epoch": 4,
+   "issued_at": "2026-11-11T16:09:40.537468Z",
+   "prev_hash": "7d8e427d93cc4ba6373d2f2c714c46fa3df38c814b13a92b6871bf56fd56c71d",
+   "reason": "enroll enterprise-norte",
+   "members": [
+    {
+     "member_id": "campus-braga",
+     "name": "Braga Campus Network",
+     "asn": 64501,
+     "sign_pk": "rFe3PVt6Ary7M1TnrzIGRQP5hwhbH471Qgp0QVbyf8k=",
+     "enc_pk": "fHRb6PgAQBGtoB1dzI8w+7AEX/CqsBI8TKPyllfVvw4=",
+     "cert_fp": "b6c13d4fc3c1aa186ed3cf25692b6819a32de8afe4391240f962d8342472a128"
+    },
+    {
+     "member_id": "enterprise-norte",
+     "name": "Norte Enterprise Network",
+     "asn": 64502,
+     "sign_pk": "Dwlj3pfxjMvsLwbb2sTWkGXBSLjdOlWTaufTaYaA0yo=",
+     "enc_pk": "t2udxca3eeNTQpckJrfdmPs2Zzot7XrNhQFfglKIiCI=",
+     "cert_fp": "d5bcf4863220b6925e8bdff5152ee169804ba4386b88727ec55543d0b4fd6cf2"
+    },
+    {
+     "member_id": "isp-atlantico",
+     "name": "Atlantico Telecom (ISP)",
+     "asn": 64500,
+     "sign_pk": "Ypp2qeC9PDCwrdemWORvGFOYHzWj9J5LiqNFcM1Ww0U=",
+     "enc_pk": "6FlSVgBbTu0MfLmi0geeOumh35NWnkH/KnuS9g1PSGU=",
+     "cert_fp": "c6587183fbd7327bf99b1419d0677297e2074d2430f29fafe9586a1af7f7cb77"
+    }
+   ],
+   "revoked": [],
+   "token_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuBrAGZ9Aq/NMhzQjdNnG\n9p5vn3f4ZPR8/78Ds+NZMXboRJ0l+KwTVR81uue2Sl/Fq5cJYJedeRoXJxV4hE+U\n2khG4LDjgFpJ3RAQGYQB50vsp08q94WhWPOjdnICNPXaX0LwP3zAUWvfaPvDl+Qp\nu3QQzSMwlJ/vRpNtSQOLz8jtQJtstoG6vtdaIOW32bm73AX4WmmKOncl33VESzyy\n1/ViwN8FU5jHjatNykP/SH7Fddy+6fyRAVX5JfGmeuo9n+oSXwEBT1PqLerXyBlt\nTp7jf4nlKeBMtELhs2khX3IaEctdgFMz0J9XMp2p4XVVol/BiUFrhewl38cppQUI\ntQIDAQAB\n-----END PUBLIC KEY-----\n",
+   "sig": "p9z61DIw7Vt4J4FTMf8dp/GKvq1rNyr3O5WUs0bQDmdw/klkSvb5kzc8804Knduye2LZbY/bkDTaDbY0YD04Bw=="
+  },
+  {
+   "type": "roster",
+   "federation": "SIREN-IXP-Federation",
+   "epoch": 5,
+   "issued_at": "2026-11-11T16:09:40.666202Z",
+   "prev_hash": "783769883371ded211b21a7e0f348a6fa947113a01d7c095d2df5e893041aabf",
+   "reason": "enroll isp-litoral",
+   "members": [
+    {
+     "member_id": "campus-braga",
+     "name": "Braga Campus Network",
+     "asn": 64501,
+     "sign_pk": "rFe3PVt6Ary7M1TnrzIGRQP5hwhbH471Qgp0QVbyf8k=",
+     "enc_pk": "fHRb6PgAQBGtoB1dzI8w+7AEX/CqsBI8TKPyllfVvw4=",
+     "cert_fp": "b6c13d4fc3c1aa186ed3cf25692b6819a32de8afe4391240f962d8342472a128"
+    },
+    {
+     "member_id": "enterprise-norte",
+     "name": "Norte Enterprise Network",
+     "asn": 64502,
+     "sign_pk": "Dwlj3pfxjMvsLwbb2sTWkGXBSLjdOlWTaufTaYaA0yo=",
+     "enc_pk": "t2udxca3eeNTQpckJrfdmPs2Zzot7XrNhQFfglKIiCI=",
+     "cert_fp": "d5bcf4863220b6925e8bdff5152ee169804ba4386b88727ec55543d0b4fd6cf2"
+    },
+    {
+     "member_id": "isp-atlantico",
+     "name": "Atlantico Telecom (ISP)",
+     "asn": 64500,
+     "sign_pk": "Ypp2qeC9PDCwrdemWORvGFOYHzWj9J5LiqNFcM1Ww0U=",
+     "enc_pk": "6FlSVgBbTu0MfLmi0geeOumh35NWnkH/KnuS9g1PSGU=",
+     "cert_fp": "c6587183fbd7327bf99b1419d0677297e2074d2430f29fafe9586a1af7f7cb77"
+    },
+    {
+     "member_id": "isp-litoral",
+     "name": "Litoral Fibra (ISP)",
+     "asn": 64503,
+     "sign_pk": "KeIN+1emqxaVF+omo1YVjOrjHwqnb7xl7HNMO25Gv1Y=",
+     "enc_pk": "7yqIo8bjmQ62Lpf5CTdFF7WoyoHbtZdoSly/nS2OWGA=",
+     "cert_fp": "3dc902919c98c62be303cdb3c806c8f8f0b94f5266e202db5e8479a2bc1f9519"
+    }
+   ],
+   "revoked": [],
+   "token_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxZa/L5E4RGG433Ul89UL\nOtUwYM8T3PybMrfcV0UMaBHQZgYLs3GFfCmCinK7gQbYROC0GaPa4Gz/uRzyGNqO\n+X3e1xYKa6tADfqRsIJKMgm7Gowz0AkVmJj5HuE2ZJ10lL8tqv8i3sv4lEYIugjX\nsgUzHef9BGq2nr6CQ0/eGAbifNj81MPXAc7BPRG7Sa6P3XFvw4VdasQPHxtuN71U\nOuHLMSDZUsagdxX/FoZeHCEXUSI+b1JJ3BpwIiBJDw6rEjnSVCKcPdAtjJZ8LW1l\nOIH79TVa8lkuUlicYW2TmIVTrNsuKjKeF4yua2Bk5KCBooENT9Zj8+pJ/3FJJx6Y\nOwIDAQAB\n-----END PUBLIC KEY-----\n",
+   "sig": "+REwUNMpJZIJLPuHu9baiOvsY3rvMXxXgKw/C0i5txd2QhcFRR5D2OXclmxxHIjwhosiOCRFGFo3ZtOqbgG8Cg=="
+  },
+  {
+   "type": "roster",
+   "federation": "SIREN-IXP-Federation",
+   "epoch": 6,
+   "issued_at": "2026-11-11T16:09:40.803254Z",
+   "prev_hash": "48974479e2aa81c7d0cd3f3a0b25480f99bfd7c8460f88b91400b8101f7c2799",
+   "reason": "enroll datacenter-sul",
+   "members": [
+    {
+     "member_id": "campus-braga",
+     "name": "Braga Campus Network",
+     "asn": 64501,
+     "sign_pk": "rFe3PVt6Ary7M1TnrzIGRQP5hwhbH471Qgp0QVbyf8k=",
+     "enc_pk": "fHRb6PgAQBGtoB1dzI8w+7AEX/CqsBI8TKPyllfVvw4=",
+     "cert_fp": "b6c13d4fc3c1aa186ed3cf25692b6819a32de8afe4391240f962d8342472a128"
+    },
+    {
+     "member_id": "datacenter-sul",
+     "name": "Sul Datacenter",
+     "asn": 64504,
+     "sign_pk": "Q1kR495k2CcR80ekE9j3SDPR6d0zHakzl0KBA9HcJvk=",
+     "enc_pk": "Kju0/fVbzRv28jUQDy3XwHXC49cJ0bzuKQtqJ2+BPwA=",
+     "cert_fp": "c6a7f10e13bb5c772d5340898b7803711071b7e9869e72c23330697722643baf"
+    },
+    {
+     "member_id": "enterprise-norte",
+     "name": "Norte Enterprise Network",
+     "asn": 64502,
+     "sign_pk": "Dwlj3pfxjMvsLwbb2sTWkGXBSLjdOlWTaufTaYaA0yo=",
+     "enc_pk": "t2udxca3eeNTQpckJrfdmPs2Zzot7XrNhQFfglKIiCI=",
+     "cert_fp": "d5bcf4863220b6925e8bdff5152ee169804ba4386b88727ec55543d0b4fd6cf2"
+    },
+    {
+     "member_id": "isp-atlantico",
+     "name": "Atlantico Telecom (ISP)",
+     "asn": 64500,
+     "sign_pk": "Ypp2qeC9PDCwrdemWORvGFOYHzWj9J5LiqNFcM1Ww0U=",
+     "enc_pk": "6FlSVgBbTu0MfLmi0geeOumh35NWnkH/KnuS9g1PSGU=",
+     "cert_fp": "c6587183fbd7327bf99b1419d0677297e2074d2430f29fafe9586a1af7f7cb77"
+    },
+    {
+     "member_id": "isp-litoral",
+     "name": "Litoral Fibra (ISP)",
+     "asn": 64503,
+     "sign_pk": "KeIN+1emqxaVF+omo1YVjOrjHwqnb7xl7HNMO25Gv1Y=",
+     "enc_pk": "7yqIo8bjmQ62Lpf5CTdFF7WoyoHbtZdoSly/nS2OWGA=",
+     "cert_fp": "3dc902919c98c62be303cdb3c806c8f8f0b94f5266e202db5e8479a2bc1f9519"
+    }
+   ],
+   "revoked": [],
+   "token_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA+TmvensIxkdB6Xb0oHgd\nrA0EiYa8BNS/4kEJU8eJYAPOj1HaVfUZXjMmBonIoItMHxDtFmEG6RPHfQNy9T4W\n1wnMToyZQSELZBAtSKekAjUkvvV/TUoES+kFQYu+y8tla/WwW674VhL9ppZ/cQ1T\nDBzOEq0/7fp0hsoJGT/tG+G0QcUztWao4qW0HPgBT9oK1jPUTedduv/XSQdcE+ve\nP31RSkIkQgKsZ+HFB+iFDg8hGGBPZaokX+Y6SIspXk+gQ8UwWDQtJKi1NAhtfnLp\nCkt/UjLql8jwuN6tWf0KxWu+A/WPqEJ3v0/UQLd1GIoOxbsGApctkqzCHa3dZRKj\nKQIDAQAB\n-----END PUBLIC KEY-----\n",
+   "sig": "EbWgqeED/9XvIyM2FSdWSZV9TzGuqnMncIT9MTk8fHXotYEO2T3vRI01vWEXbPT0Saf5mCnJCdTZDZ6EV2zUDg=="
+  },
+  {
+   "type": "roster",
+   "federation": "SIREN-IXP-Federation",
+   "epoch": 7,
+   "issued_at": "2026-11-11T16:09:40.906843Z",
+   "prev_hash": "a38c9ef7515b2d2bc7da6159b9a2ffd7536785fa172db8431a21597ed1c0b2b1",
+   "reason": "enroll isp-mallory",
+   "members": [
+    {
+     "member_id": "campus-braga",
+     "name": "Braga Campus Network",
+     "asn": 64501,
+     "sign_pk": "rFe3PVt6Ary7M1TnrzIGRQP5hwhbH471Qgp0QVbyf8k=",
+     "enc_pk": "fHRb6PgAQBGtoB1dzI8w+7AEX/CqsBI8TKPyllfVvw4=",
+     "cert_fp": "b6c13d4fc3c1aa186ed3cf25692b6819a32de8afe4391240f962d8342472a128"
+    },
+    {
+     "member_id": "datacenter-sul",
+     "name": "Sul Datacenter",
+     "asn": 64504,
+     "sign_pk": "Q1kR495k2CcR80ekE9j3SDPR6d0zHakzl0KBA9HcJvk=",
+     "enc_pk": "Kju0/fVbzRv28jUQDy3XwHXC49cJ0bzuKQtqJ2+BPwA=",
+     "cert_fp": "c6a7f10e13bb5c772d5340898b7803711071b7e9869e72c23330697722643baf"
+    },
+    {
+     "member_id": "enterprise-norte",
+     "name": "Norte Enterprise Network",
+     "asn": 64502,
+     "sign_pk": "Dwlj3pfxjMvsLwbb2sTWkGXBSLjdOlWTaufTaYaA0yo=",
+     "enc_pk": "t2udxca3eeNTQpckJrfdmPs2Zzot7XrNhQFfglKIiCI=",
+     "cert_fp": "d5bcf4863220b6925e8bdff5152ee169804ba4386b88727ec55543d0b4fd6cf2"
+    },
+    {
+     "member_id": "isp-atlantico",
+     "name": "Atlantico Telecom (ISP)",
+     "asn": 64500,
+     "sign_pk": "Ypp2qeC9PDCwrdemWORvGFOYHzWj9J5LiqNFcM1Ww0U=",
+     "enc_pk": "6FlSVgBbTu0MfLmi0geeOumh35NWnkH/KnuS9g1PSGU=",
+     "cert_fp": "c6587183fbd7327bf99b1419d0677297e2074d2430f29fafe9586a1af7f7cb77"
+    },
+    {
+     "member_id": "isp-litoral",
+     "name": "Litoral Fibra (ISP)",
+     "asn": 64503,
+     "sign_pk": "KeIN+1emqxaVF+omo1YVjOrjHwqnb7xl7HNMO25Gv1Y=",
+     "enc_pk": "7yqIo8bjmQ62Lpf5CTdFF7WoyoHbtZdoSly/nS2OWGA=",
+     "cert_fp": "3dc902919c98c62be303cdb3c806c8f8f0b94f5266e202db5e8479a2bc1f9519"
+    },
+    {
+     "member_id": "isp-mallory",
+     "name": "Mallory Networks (malicious in demo)",
+     "asn": 64505,
+     "sign_pk": "MLeZqEWw7pXOZ7ywNEJUcpoyKNIxs+zOTd92fOpJDjU=",
+     "enc_pk": "e1HmwQXOccAbf302RsqJGAhk9SbHwuAtbID5Es7dQVI=",
+     "cert_fp": "c17da2ae2c104589cfa415959e9519bfd98bcdf659a6fdcc7d9aff0492ee34f6"
+    }
+   ],
+   "revoked": [],
+   "token_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoUjSdyaIyNfBT8l2RgHt\n/COlKiy8R7f6ap5KJ4cVafzh4gFOwgj/Y4gp9+J3jsGZ1AAAzT+HZY7bFpGJV6ej\nFT5tWK3gbvQ27swj0lyKII/XtTWO8sfPCkXuyBm+A2ji2daS4yPpRRocqge+xJJD\nQlPPYtyMw2dtE9jtC1FfqO41DkOH2lLA4Zj0pG5AAoTDc2jBGVmxb1SCOkYFxo+Z\nZlzYy1JrePJ860y3OaSeNE2TRNBD935yG0M7xM5NuqRTj6arR2KgDWAl80HnY2qf\nRY107v1PiRB/Kyn5MkpfM7Lro4bjTibwFOGx4vi9bONniSC5RM0D3WU0myOODlhs\nQQIDAQAB\n-----END PUBLIC KEY-----\n",
+   "sig": "SyzvyhtiyOFH7Vz6xrsVcb7PBvUwIKbmVZSd1NEKCOtgVc0PzW7hvrKysdbCWFBLJBfGhS5nk+BfbJ49s4/FDg=="
+  }
+ ],
+ "issued": {
+  "7": {
+   "isp-atlantico": 40,
+   "campus-braga": 40,
+   "enterprise-norte": 40,
+   "isp-litoral": 40,
+   "datacenter-sul": 40,
+   "isp-mallory": 40
+  }
+ }
+}

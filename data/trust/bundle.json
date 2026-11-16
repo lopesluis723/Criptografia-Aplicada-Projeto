@@ -1,0 +1,62 @@
+{
+ "bundle": {
+  "version": 1,
+  "created_at": "2026-11-11T16:09:39.707088Z",
+  "params": {
+   "federation": "SIREN-IXP-Federation",
+   "beacon_interval_s": 5.0,
+   "freshness_window_s": 120.0,
+   "clock_skew_s": 5.0,
+   "mix_interval_s": 1.0,
+   "mix_batch": 3,
+   "mix_max_delay_s": 0.4,
+   "token_quota": 40,
+   "dispute_threshold": 1,
+   "max_content_bytes": 4096
+  },
+  "services": {
+   "fc": {
+    "url": "https://127.0.0.1:8441",
+    "tls_fp": "8d59f98d19e6c5e99048df16e248d66e8516d4b248419e342a1f3d2bd9d167e2",
+    "title": "Federation Coordinator",
+    "roster_pk": "JOalXAQBDz1hwxhPEkiWd29rXOEFJmEAU6W6DX2EYQI="
+   },
+   "broker": {
+    "url": "https://127.0.0.1:8442",
+    "tls_fp": "aba9df3a330b54ee3b2f112fd9068fbcf1efa141281449a959b7399eeafaa173",
+    "title": "Distribution Broker"
+   },
+   "tsa": {
+    "url": "https://127.0.0.1:8443",
+    "tls_fp": "24134f3a0d30f61d675ce5166bd8166420fa2ecad1245346e73ae4ce23679690",
+    "title": "Time-Stamp Authority",
+    "sign_pk": "Qr/RDsDpfm95NuK1Q1G0EDs8MA4+i768p2RjjVW7wcg=",
+    "id": "siren-tsa-1"
+   },
+   "arbiter": {
+    "url": "https://127.0.0.1:8444",
+    "tls_fp": "9dafdbf179caee1787985afc74669aeb2e499eb0739ae3c89788e45a74cf1c99",
+    "title": "Federation Arbiter",
+    "sign_pk": "+22icIlsnowA0eoXGIA9owAsVt+jPD/7ZQTPcMPHyf8=",
+    "escrow_pk": "Zz2rb6/DB5beafAv667KRaA9wKjC0x4hTM2dXlxEXIw=",
+    "enc_pk": "zQYY8k0okmIo+OY+R+bLfi4bHtP4nddAMj7mG/xtckE="
+   },
+   "mix1": {
+    "url": "https://127.0.0.1:8445",
+    "tls_fp": "1509992c2d1cc4240dcc9bfb76c1025c1ebc69baf360f844d5067b233f94a1e4",
+    "title": "Mix node 1",
+    "pk": "K9v+bPfcDff6a8waIEoQTXti/ttTVDwRh6KmX6qi2TE="
+   },
+   "mix2": {
+    "url": "https://127.0.0.1:8446",
+    "tls_fp": "7d5086a643a0545026c53f713e8997fdc4c5fa29929d1b2a865a4813ec297f60",
+    "title": "Mix node 2",
+    "pk": "PcmM2nzxXI8zcmW+I368pVg+WfC+xleZ/uepD4VttGE="
+   }
+  },
+  "console": {
+   "url": "http://127.0.0.1:8440"
+  }
+ },
+ "sig": "3044022074b59ef1e421308c5322b55399223563a2c157e3eefe82c710aa67f76392d0870220074abff0fe9454ae2e8c9abe7551267fb5869f9390bb73be29d7092d722f6a41"
+}

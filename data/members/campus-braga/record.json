@@ -1,0 +1,17 @@
+{
+ "core": {
+  "federation": "SIREN-IXP-Federation",
+  "member_id": "campus-braga",
+  "name": "Braga Campus Network",
+  "asn": 64501,
+  "sign_pk": "rFe3PVt6Ary7M1TnrzIGRQP5hwhbH471Qgp0QVbyf8k=",
+  "enc_pk": "fHRb6PgAQBGtoB1dzI8w+7AEX/CqsBI8TKPyllfVvw4="
+ },
+ "member_sig": {
+  "R": "nlPsdgSeDboXqwmHCIspqm8Dy9jh78Q6AuDSrXZp8K8=",
+  "s": "leJocOpx7UB5NxT6wZ+hMKGhzxk4It4er0dGbM1Iggs="
+ },
+ "cert_fp": "b6c13d4fc3c1aa186ed3cf25692b6819a32de8afe4391240f962d8342472a128",
+ "enrolled_at": "2026-11-11T16:09:40.371535Z",
+ "fc_sig": "ebQzUH7yHbUQrImg4c9pvVJ8nIvUcTbnvew40YacHFWXyUaMkZsq86+77CCegD+32Gv+kwj/hguGBwNvfJGDCg=="
+}

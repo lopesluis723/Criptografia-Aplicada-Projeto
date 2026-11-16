@@ -1,0 +1,17 @@
+{
+ "core": {
+  "federation": "SIREN-IXP-Federation",
+  "member_id": "isp-litoral",
+  "name": "Litoral Fibra (ISP)",
+  "asn": 64503,
+  "sign_pk": "KeIN+1emqxaVF+omo1YVjOrjHwqnb7xl7HNMO25Gv1Y=",
+  "enc_pk": "7yqIo8bjmQ62Lpf5CTdFF7WoyoHbtZdoSly/nS2OWGA="
+ },
+ "member_sig": {
+  "R": "l5jDng3Eli5SyZgqOZs5Mskz6DQ40fk7XJigjva5UVU=",
+  "s": "BmO7wf2N+jNzKZ+unBPJ1fyfV1/F3mcVShoO0tdgOQs="
+ },
+ "cert_fp": "3dc902919c98c62be303cdb3c806c8f8f0b94f5266e202db5e8479a2bc1f9519",
+ "enrolled_at": "2026-11-11T16:09:40.620649Z",
+ "fc_sig": "YcQwystletyLXWZ3t3Q6n8IIlCs3OHLebZtYDBZDx94pUyaoE8zV2dJPetCJv8a1ApSiFLxjiOnEs/t8lAGNDw=="
+}

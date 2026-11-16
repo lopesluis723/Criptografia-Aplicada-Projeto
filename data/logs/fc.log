@@ -1,0 +1,20 @@
+2026-11-11T16:09:39 [fc] new epoch 1 (genesis); 0 active members
+2026-11-11T16:09:39 [fc] listening on 127.0.0.1:8441
+2026-11-11T16:09:40 [fc] invitation created for isp-atlantico
+2026-11-11T16:09:40 [fc] new epoch 2 (enroll isp-atlantico); 1 active members
+2026-11-11T16:09:40 [fc] enrolled isp-atlantico (cert c6587183fbd7327b)
+2026-11-11T16:09:40 [fc] invitation created for campus-braga
+2026-11-11T16:09:40 [fc] new epoch 3 (enroll campus-braga); 2 active members
+2026-11-11T16:09:40 [fc] enrolled campus-braga (cert b6c13d4fc3c1aa18)
+2026-11-11T16:09:40 [fc] invitation created for enterprise-norte
+2026-11-11T16:09:40 [fc] new epoch 4 (enroll enterprise-norte); 3 active members
+2026-11-11T16:09:40 [fc] enrolled enterprise-norte (cert d5bcf4863220b692)
+2026-11-11T16:09:40 [fc] invitation created for isp-litoral
+2026-11-11T16:09:40 [fc] new epoch 5 (enroll isp-litoral); 4 active members
+2026-11-11T16:09:40 [fc] enrolled isp-litoral (cert 3dc902919c98c62b)
+2026-11-11T16:09:40 [fc] invitation created for datacenter-sul
+2026-11-11T16:09:40 [fc] new epoch 6 (enroll datacenter-sul); 5 active members
+2026-11-11T16:09:40 [fc] enrolled datacenter-sul (cert c6a7f10e13bb5c77)
+2026-11-11T16:09:40 [fc] invitation created for isp-mallory
+2026-11-11T16:09:40 [fc] new epoch 7 (enroll isp-mallory); 6 active members
+2026-11-11T16:09:40 [fc] enrolled isp-mallory (cert c17da2ae2c104589)

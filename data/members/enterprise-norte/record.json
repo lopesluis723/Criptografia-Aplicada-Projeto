@@ -1,0 +1,17 @@
+{
+ "core": {
+  "federation": "SIREN-IXP-Federation",
+  "member_id": "enterprise-norte",
+  "name": "Norte Enterprise Network",
+  "asn": 64502,
+  "sign_pk": "Dwlj3pfxjMvsLwbb2sTWkGXBSLjdOlWTaufTaYaA0yo=",
+  "enc_pk": "t2udxca3eeNTQpckJrfdmPs2Zzot7XrNhQFfglKIiCI="
+ },
+ "member_sig": {
+  "R": "DqxTLsPOfa24P9TTloMEWvgwmUi0pRXN7BnfccCOx1s=",
+  "s": "vAYC1FZJIIm9o/hkGBWPpS73HSy6Qtr7xGghfYBO2gI="
+ },
+ "cert_fp": "d5bcf4863220b6925e8bdff5152ee169804ba4386b88727ec55543d0b4fd6cf2",
+ "enrolled_at": "2026-11-11T16:09:40.524340Z",
+ "fc_sig": "18lyjGnYAvwJcB8uITS76FnHTaC6roVG8Ido/8b/SNY6js2CijJvCD/4Dn576bFupy6snc9jYgKzVWDvOO1FBA=="
+}
