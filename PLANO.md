@@ -46,7 +46,7 @@ Em cada bloco: o que fazer e o que tem de estar pronto no fim. Os ficheiros indi
 
 ---
 
-## 23 nov – 6 dez · Pseudónimos e accountability
+## 23 nov – 6 dez · Pseudónimos e accountability — FEITO (acabado a 17 nov)
 
 **Fazer:**
 

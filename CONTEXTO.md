@@ -3,7 +3,7 @@
 Este ficheiro tem **tudo o que é preciso saber para continuar o trabalho**: o enunciado, o que o professor disse, as decisões do grupo, o desenho criptográfico, o estado do código e o que falta.
 Para continuar com o Claude, basta enviar-lhe este ficheiro, o zip do repositório e o PDF do enunciado.
 
-Última atualização: 16 nov 2026, com as fases 2 e 3 concluídas e 66 testes a passar.
+Última atualização: 17 nov 2026, com as fases 2, 3 e 4 concluídas e 90 testes a passar.
 
 ---
 
@@ -151,16 +151,17 @@ Cada envelope rejeitado fica em `member.rejected` como `(seq, motivo)`. É útil
 | `src/broker.py`: `publish`, `fetch(since)`, `get` e rejeição de envelopes repetidos (lista em memória) | ✅ |
 | `src/tsa.py`: `timestamp`, `verify_token` | ✅ |
 | `src/coordinator.py`: `register_member`, `is_active`, `revoke_member`, `get_sign_pk`, `new_epoch` (com o marco na TSA), `epoch_end_serial` e `get_epoch_key` | ✅ |
-| `src/coordinator.py`: `sign_pseudonym` | ⬜ fase 4 |
+| `src/coordinator.py`: `sign_pseudonym` | ✅ |
 | `src/member.py`: `join`, `update_epoch_key`, `sync_epoch`, `publish_report` (cifrado, ainda sem pseudónimo e escrow) e `fetch` (as verificações 1 a 6) | ✅ |
-| `src/member.py`: `get_pseudonym`, escrow, `corroborate`, `confidence` e `open_dispute` | ⬜ fases 4 e 5 |
-| `src/arbiter.py`: `resolve_dispute` | ⬜ fase 4 |
+| `src/member.py`: `get_pseudonym`, `identity_escrow`, envelope assinado pelo pseudónimo, verificação do certificado e da assinatura no `fetch`, `open_dispute` | ✅ |
+| `src/member.py`: `corroborate` e `confidence` | ⬜ fase 5 |
+| `src/arbiter.py`: `resolve_dispute` | ✅ |
 | `main.py`: a demo do fluxo completo | 🟡 só funciona até ao fim da fase 5 |
 | Kafka e programas separados | ⬜ |
 | Interface CLI | ⬜ |
 | Relatório | ⬜ |
 
-**Testes:** 66 a passar, em `test_crypto_utils`, `test_report`, `test_envelope`, `test_broker`, `test_tsa`, `test_coordinator` e `test_member`.
+**Testes:** 90 a passar, em `test_crypto_utils`, `test_report`, `test_envelope`, `test_broker`, `test_tsa`, `test_coordinator`, `test_member` e `test_arbiter`.
 
 Correr os testes **na pasta principal**:
 ```bash
@@ -174,6 +175,12 @@ python3 -m unittest discover -s tests -t . -v
 - um replay com carimbo novo
 - um revogado a ler relatórios novos
 - um revogado a publicar com a chave antiga
+- um pseudónimo inventado (sem certificado do Coordinator)
+- um certificado de outra época
+- trocar o pseudónimo do envelope pelo de outro membro
+- um membro que reassina um envelope com o `type` mudado (apanhado pelo AAD)
+- um escrow com lixo (a disputa declara o relatório inválido)
+- um membro que põe o nome de outro no escrow (o Arbiter não acusa ninguém)
 
 ## 7. O que falta (pela ordem)
 

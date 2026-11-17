@@ -7,7 +7,8 @@ Broker e pode abrir disputas.
 import json
 
 from src import crypto_utils as cu
-from src.envelope import envelope_bytes, envelope_hash
+from src.envelope import (envelope_bytes, envelope_hash, pseudonym_message,
+                          report_hash, signed_bytes)
 from src.report import new_report_id, validate_report
 
 
@@ -38,7 +39,8 @@ class Member:
         coordinator.register_member(self.member_id, self.rsa_pk, self.sign_pk)
         # 2. receber a chave do grupo da época atual
         self.update_epoch_key(coordinator, coordinator.epoch)
-        # 3. (fase 4) self.get_pseudonym(coordinator, coordinator.epoch)
+        # 3. pedir o pseudónimo (assinado às cegas) da época atual
+        self.get_pseudonym(coordinator, coordinator.epoch)
 
     def update_epoch_key(self, coordinator, epoch: int) -> None:
         """Pede a chave da época ao Coordinator e decifra-a com a chave RSA privada."""
@@ -56,7 +58,9 @@ class Member:
         epoch = coordinator.epoch
         if epoch not in self.epoch_keys:
             self.update_epoch_key(coordinator, epoch)
-            # (fase 4) aqui também se pede o pseudónimo da época nova
+        # pseudónimo à parte: o fetch pode ter ido buscar a chave sem o pseudónimo
+        if epoch not in self.pseudonyms:
+            self.get_pseudonym(coordinator, epoch)
         return epoch
 
     def get_pseudonym(self, coordinator, epoch: int) -> None:
@@ -68,7 +72,27 @@ class Member:
         4. s' = coordinator.sign_pseudonym(...)
         5. cert = cu.unblind(coordinator.blind_pk(epoch), s', r)
         """
-        raise NotImplementedError
+        # 1. par Ed25519 novo: este é o "nome" do membro durante esta época
+        sk, pk = cu.new_signing_keypair()
+        pk_bytes = cu.public_key_bytes(pk)
+
+        # 2. a mensagem a certificar liga o pseudónimo à época
+        msg = pseudonym_message(epoch, pk_bytes)
+
+        # 3. esconder a mensagem com um r aleatório (o Coordinator não a vê)
+        blind_pk = coordinator.blind_pk(epoch)
+        blinded, r = cu.blind(blind_pk, msg)
+
+        # 4. o Coordinator sabe QUEM pede (recusa revogados e segundos pedidos),
+        #    mas assina sem saber O QUE assina
+        blind_signature = coordinator.sign_pseudonym(self.member_id, epoch, blinded)
+
+        # 5. tirar o r: fica uma assinatura RSA normal da mensagem
+        cert = cu.unblind(blind_pk, blind_signature, r)
+        if not cu.blind_verify(blind_pk, msg, cert):
+            raise ValueError("o Coordinator devolveu um certificado inválido")
+
+        self.pseudonyms[epoch] = {"sk": sk, "pk": pk_bytes, "cert": cert}
 
     # ------------------------------------------------------------- publicar
     def publish_report(self, report: dict, epoch: int, tsa, broker, arbiter_pk) -> str:
@@ -84,20 +108,22 @@ class Member:
         6. pedir timestamp à TSA sobre o hash do envelope
         7. broker.publish(envelope)
 
-        FASE 3 (agora): já cifrado; ainda sem pseudónimo e sem escrow.
         """
         # 1. o relatório cumpre o formato do enunciado?
         erros = validate_report(report)
         if erros:
             raise ValueError("relatório inválido: " + "; ".join(erros))
 
-        # 2. precisamos da chave da época (um revogado não tem a da época atual)
-        if epoch not in self.epoch_keys:
-            raise PermissionError(f"não temos a chave da época {epoch}")
+        # 2. precisamos da chave e do pseudónimo da época
+        #    (um revogado não tem os da época atual)
+        if epoch not in self.epoch_keys or epoch not in self.pseudonyms:
+            raise PermissionError(f"não temos a chave ou o pseudónimo da época {epoch}")
         key = self.epoch_keys[epoch]
 
-        # 3. o que vai escondido (na fase 4 junta-se aqui o identity_escrow)
-        plaintext = json.dumps({"report": report}).encode()
+        # 3. o que vai escondido: o relatório e a identidade cifrada para o Arbiter
+        content = {"report": report,
+                   "identity_escrow": self._identity_escrow(report, arbiter_pk)}
+        plaintext = json.dumps(content).encode()
 
         # 4. cifrar com AES-GCM. O cabeçalho vai em claro mas entra como AAD:
         #    se alguém o mudar, a decifragem falha.
@@ -106,12 +132,38 @@ class Member:
 
         envelope = {**header, "nonce": nonce, "ciphertext": ciphertext}
 
-        # 5. pedir o carimbo à TSA (só lhe enviamos o hash) e pô-lo no envelope
+        # 5. assinar com o pseudónimo e juntar o certificado do Coordinator
+        self._sign_envelope(envelope, epoch)
+
+        # 6. pedir o carimbo à TSA (só lhe enviamos o hash) e pô-lo no envelope
         envelope["timestamp"] = tsa.timestamp(envelope_hash(envelope))
 
-        # 6. entregar ao Broker
+        # 7. entregar ao Broker
         broker.publish(envelope)
         return report["report_id"]
+
+    def _identity_escrow(self, report: dict, arbiter_pk) -> dict:
+        """Quem é o autor + assinatura com a chave de IDENTIDADE, cifrado para o Arbiter.
+
+        - a assinatura é sobre o hash do relatório: o autor não pode negar
+          que o escreveu (não-repúdio)
+        - vai cifrado com a chave pública do Arbiter: mais ninguém o abre
+        """
+        identity = {
+            "member_id": self.member_id,
+            "signature": cu.sign(self.sign_sk, report_hash(report)).hex(),
+        }
+        blob = cu.hybrid_encrypt(arbiter_pk, json.dumps(identity).encode())
+        # o JSON não aceita bytes: passar para texto hex
+        return {campo: valor.hex() for campo, valor in blob.items()}
+
+    def _sign_envelope(self, envelope: dict, epoch: int) -> None:
+        """Junta o pseudónimo e o certificado da época e assina o envelope com ele."""
+        pseudonym = self.pseudonyms[epoch]
+        envelope["pseudonym_pk"] = pseudonym["pk"]
+        envelope["pseudonym_cert"] = pseudonym["cert"]
+        # a assinatura cobre tudo o que está acima (cabeçalho, ciphertext, pseudónimo...)
+        envelope["signature"] = cu.sign(pseudonym["sk"], signed_bytes(envelope))
 
     def corroborate(self, report_id: str, epoch: int, tsa, broker) -> None:
         """Corrobora um relatório de outro membro.
@@ -137,7 +189,6 @@ class Member:
                         pseudónimo diferente do autor do relatório?
         Devolve a lista de mensagens válidas.
 
-        FASE 3 (agora): carimbo, época ainda aberta, decifrar, report_id repetido e formato.
         """
         validas = []
         for seq, envelope in broker.fetch(self.last_seq):
@@ -158,7 +209,21 @@ class Member:
                 self.rejected.append((seq, f"época {epoch} já tinha acabado"))
                 continue
 
-            # 3. temos a chave da época do envelope? se não, pedimo-la
+            # 3. o pseudónimo foi certificado pelo Coordinator NESTA época?
+            #    (com a chave cega da época do envelope: um certificado de outra
+            #     época, ou um pseudónimo inventado, não passa)
+            if not self._valid_pseudonym(envelope, coordinator):
+                self.rejected.append((seq, "certificado do pseudónimo inválido"))
+                continue
+
+            # 4. a assinatura do pseudónimo é válida? (senão foi alterado por alguém
+            #    que não tem a chave privada do pseudónimo)
+            pseudonym_pk = cu.public_key_from_bytes(envelope["pseudonym_pk"])
+            if not cu.verify(pseudonym_pk, envelope["signature"], signed_bytes(envelope)):
+                self.rejected.append((seq, "assinatura do pseudónimo inválida"))
+                continue
+
+            # 5. temos a chave da época do envelope? se não, pedimo-la
             #    (quem esteve offline pode ter perdido uma mudança de época)
             if epoch not in self.epoch_keys:
                 try:
@@ -167,7 +232,7 @@ class Member:
                     self.rejected.append((seq, f"sem chave da época {epoch}"))
                     continue
 
-            # 4. decifrar (o cabeçalho tem de ser o mesmo, porque é o AAD)
+            # 6. decifrar (o cabeçalho tem de ser o mesmo, porque é o AAD)
             header = {"type": envelope["type"], "epoch": epoch}
             plaintext = cu.aes_decrypt(self.epoch_keys[epoch], envelope["nonce"],
                                        envelope["ciphertext"], aad=envelope_bytes(header))
@@ -180,22 +245,35 @@ class Member:
                 report = content["report"]
                 rid = report.get("report_id")
 
-                # 5. anti-replay: este report_id já apareceu antes?
+                # 7. anti-replay: este report_id já apareceu antes?
                 if rid in self.seen_reports:
                     self.rejected.append((seq, "report_id repetido (replay)"))
                     continue
 
-                # 6. o relatório cumpre o formato do enunciado?
+                # 8. o relatório cumpre o formato do enunciado?
                 if validate_report(report):
                     self.rejected.append((seq, "relatório com formato inválido"))
                     continue
 
-                # tudo bem: guardar (o pseudónimo do autor só existe na fase 4)
-                self.seen_reports[rid] = {"report": report, "pseudonym": None,
+                # tudo bem: guardar com o pseudónimo do autor
+                # (para rejeitar autocorroborações e para abrir disputas)
+                self.seen_reports[rid] = {"report": report,
+                                          "pseudonym": envelope["pseudonym_pk"],
                                           "seq": seq, "epoch": epoch}
-                validas.append({"seq": seq, "type": "report", "report": report})
+                validas.append({"seq": seq, "type": "report", "report": report,
+                                "pseudonym": envelope["pseudonym_pk"]})
 
         return validas
+
+    @staticmethod
+    def _valid_pseudonym(envelope: dict, coordinator) -> bool:
+        """O certificado cego do envelope é do Coordinator, para este pseudónimo e época?"""
+        try:
+            blind_pk = coordinator.blind_pk(envelope["epoch"])
+        except KeyError:
+            return False  # época que o Coordinator nunca abriu
+        msg = pseudonym_message(envelope["epoch"], envelope["pseudonym_pk"])
+        return cu.blind_verify(blind_pk, msg, envelope["pseudonym_cert"])
 
     def confidence(self, report_id: str) -> int:
         """Número de corroborações independentes de um relatório."""
@@ -208,4 +286,11 @@ class Member:
         Encontra o seq do envelope desse report_id e chama
         arbiter.resolve_dispute(seq, chave_da_época_do_envelope, broker, coordinator, reason).
         """
-        raise NotImplementedError
+        # só dá para disputar o que já lemos (é aí que guardámos o seq e a época)
+        if report_id not in self.seen_reports:
+            raise KeyError(f"relatório {report_id} desconhecido (fazer fetch primeiro)")
+        seen = self.seen_reports[report_id]
+        # damos ao Arbiter o n.º do envelope e a chave da época dele:
+        # o Arbiter vai buscá-lo ao Broker sozinho, não confia no que lhe dizemos
+        return arbiter.resolve_dispute(seen["seq"], self.epoch_keys[seen["epoch"]],
+                                       broker, coordinator, reason)

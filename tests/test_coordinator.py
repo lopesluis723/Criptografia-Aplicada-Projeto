@@ -66,5 +66,42 @@ class TestCoordinator(unittest.TestCase):
         self.assertIs(self.fc.get_sign_pk("ISP-A"), self.isp_a.sign_pk)
 
 
+    # ---------------------------------------------------------- pseudónimos
+    def pedir(self, member_id="ISP-A", epoch=0):
+        msg = b"0|" + bytes(32)
+        blinded, _ = cu.blind(self.fc.blind_pk(epoch), msg)
+        return self.fc.sign_pseudonym(member_id, epoch, blinded)
+
+    def test_assina_pseudonimo_as_cegas(self):
+        msg = b"0|" + bytes(32)
+        blinded, r = cu.blind(self.fc.blind_pk(0), msg)
+        cert = cu.unblind(self.fc.blind_pk(0), self.fc.sign_pseudonym("ISP-A", 0, blinded), r)
+        self.assertTrue(cu.blind_verify(self.fc.blind_pk(0), msg, cert))
+
+    def test_um_pseudonimo_por_membro_por_epoca(self):
+        self.pedir()
+        with self.assertRaises(PermissionError):
+            self.pedir()
+
+    def test_pseudonimo_so_na_epoca_atual(self):
+        self.fc.new_epoch()
+        with self.assertRaises(PermissionError):
+            self.pedir(epoch=0)
+        self.pedir(epoch=1)
+
+    def test_revogado_nao_recebe_pseudonimo(self):
+        self.fc.revoke_member("ISP-A")
+        with self.assertRaises(PermissionError):
+            self.pedir(epoch=1)
+
+    def test_nao_membro_nao_recebe_pseudonimo(self):
+        with self.assertRaises(PermissionError):
+            self.pedir(member_id="Desconhecido")
+
+    def test_chave_cega_diferente_por_epoca(self):
+        self.fc.new_epoch()
+        self.assertNotEqual(self.fc.blind_pk(0).public_numbers(),
+                            self.fc.blind_pk(1).public_numbers())
+
 if __name__ == "__main__":
     unittest.main()

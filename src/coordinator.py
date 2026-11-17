@@ -115,6 +115,16 @@ class Coordinator:
         - recusar se (member_id, epoch) já estiver em self.pseudonyms_issued
         - só assinar para a época ATUAL, com a chave dessa época
         """
-        # TODO: verificações ; registar ;
-        #       return cu.blind_sign(self.blind_keys[epoch][0], blinded)
-        raise NotImplementedError
+        # 1. um revogado (ou alguém que nunca entrou) não recebe pseudónimo
+        if not self.is_active(member_id):
+            raise PermissionError(f"{member_id} não existe ou está revogado")
+        # 2. só a época atual: assim ninguém junta pseudónimos de épocas antigas
+        if epoch != self.epoch:
+            raise PermissionError(f"só se assinam pseudónimos da época atual ({self.epoch})")
+        # 3. um por membro por época (senão podia corroborar várias vezes)
+        if (member_id, epoch) in self.pseudonyms_issued:
+            raise PermissionError(f"{member_id} já tem pseudónimo na época {epoch}")
+        self.pseudonyms_issued.add((member_id, epoch))
+
+        # 4. assinar com a chave RSA DESTA época, sem ver o que está a assinar
+        return cu.blind_sign(self.blind_keys[epoch][0], blinded)

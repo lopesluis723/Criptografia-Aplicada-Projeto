@@ -30,3 +30,27 @@ def envelope_bytes(envelope: dict) -> bytes:
 def envelope_hash(envelope: dict) -> bytes:
     """Hash SHA-256 do envelope sem o carimbo. É isto que se envia à TSA."""
     return cu.sha256(envelope_bytes(envelope))
+
+
+def signed_bytes(envelope: dict) -> bytes:
+    """O que o pseudónimo assina: o envelope SEM a assinatura e SEM o carimbo.
+
+    Cobre o cabeçalho, o nonce, o ciphertext, o pseudónimo e o certificado.
+    """
+    sem_assinatura = {chave: v for chave, v in envelope.items() if chave != "signature"}
+    return envelope_bytes(sem_assinatura)
+
+
+def pseudonym_message(epoch: int, pseudonym_pk: bytes) -> bytes:
+    """O que o Coordinator assina às cegas: a época + a chave pública do pseudónimo."""
+    return f"{epoch}|".encode() + pseudonym_pk
+
+
+def report_hash(report: dict) -> bytes:
+    """SHA-256 do relatório (JSON com as chaves ordenadas).
+
+    É sobre isto que o autor assina com a chave de IDENTIDADE no identity_escrow.
+    O Arbiter calcula o mesmo hash para verificar essa assinatura.
+    """
+    texto = json.dumps(report, sort_keys=True, separators=(",", ":"))
+    return cu.sha256(texto.encode())

@@ -1,9 +1,11 @@
 import json
 import unittest
 
+from src import crypto_utils as cu
+from src.arbiter import Arbiter
 from src.broker import Broker
 from src.coordinator import Coordinator
-from src.envelope import envelope_hash
+from src.envelope import envelope_hash, pseudonym_message, signed_bytes
 from src.member import Member
 from src.report import new_report_id
 from src.tsa import TSA
@@ -17,10 +19,10 @@ def novo_relatorio() -> dict:
 
 
 class Base(unittest.TestCase):
-    """Federação pequena: Coordinator, Broker, TSA e dois membros já registados."""
+    """Federação pequena: Coordinator, Broker, TSA, Arbiter e dois membros já registados."""
 
     def setUp(self):
-        self.broker, self.tsa = Broker(), TSA()
+        self.broker, self.tsa, self.arbiter = Broker(), TSA(), Arbiter()
         self.fc = Coordinator(self.tsa)
         self.isp_a, self.isp_b = Member("ISP-A"), Member("ISP-B")
         self.isp_a.join(self.fc)
@@ -30,7 +32,7 @@ class Base(unittest.TestCase):
         membro = membro or self.isp_a
         report = report or novo_relatorio()
         epoch = membro.sync_epoch(self.fc)        # saber a época atual antes de publicar
-        return membro.publish_report(report, epoch, self.tsa, self.broker, None)
+        return membro.publish_report(report, epoch, self.tsa, self.broker, self.arbiter.pk)
 
     def ler(self, membro=None):
         return (membro or self.isp_b).fetch(self.broker, self.fc, self.tsa)
@@ -86,7 +88,7 @@ class TestPublicar(Base):
     def test_revogado_nao_publica_na_epoca_nova(self):
         self.fc.revoke_member("ISP-A")
         with self.assertRaises(PermissionError):
-            self.isp_a.publish_report(novo_relatorio(), 1, self.tsa, self.broker, None)
+            self.isp_a.publish_report(novo_relatorio(), 1, self.tsa, self.broker, self.arbiter.pk)
 
 
 class TestLer(Base):
@@ -127,16 +129,29 @@ class TestLer(Base):
         env["ciphertext"] = bytes([env["ciphertext"][0] ^ 1]) + env["ciphertext"][1:]
         env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
         self.assertEqual(self.ler(), [])
-        self.assertEqual(self.isp_b.rejected[0][1], "não decifra (alterado ou chave errada)")
+        # não tem a chave privada do pseudónimo, por isso a assinatura já não bate
+        self.assertEqual(self.isp_b.rejected[0][1], "assinatura do pseudónimo inválida")
 
     def test_mudar_o_tipo_no_cabecalho_e_rejeitado(self):
-        # o cabeçalho é AAD: mudar o "type" faz a decifragem falhar
         self.publicar()
         env = self.broker.log[0]
         env["type"] = "corroboration"
         env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
         self.assertEqual(self.ler(), [])
-        self.assertEqual(self.isp_b.rejected[0][1], "não decifra (alterado ou chave errada)")
+        self.assertEqual(self.isp_b.rejected[0][1], "assinatura do pseudónimo inválida")
+
+    def test_membro_que_reassina_o_tipo_mudado_e_rejeitado(self):
+        # um MEMBRO malicioso (tem pseudónimo válido) muda o "type" e volta a
+        # assinar com o seu pseudónimo: aí é o AAD do AES-GCM que o apanha
+        self.publicar()
+        env = self.broker.log[0]
+        env["type"] = "corroboration"
+        self.isp_b._sign_envelope(env, 0)
+        env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
+        leitor = Member("Campus-C")
+        leitor.join(self.fc)
+        self.assertEqual(self.ler(leitor), [])
+        self.assertEqual(leitor.rejected[0][1], "não decifra (alterado ou chave errada)")
 
     def test_replay_com_carimbo_novo_e_rejeitado(self):
         report = novo_relatorio()
@@ -157,7 +172,7 @@ class TestLer(Base):
     def test_revogado_nao_publica_com_a_chave_antiga(self):
         self.fc.revoke_member("ISP-A")
         # o ISP-A ainda tem a chave da época 0 e tenta publicar com ela
-        self.isp_a.publish_report(novo_relatorio(), 0, self.tsa, self.broker, None)
+        self.isp_a.publish_report(novo_relatorio(), 0, self.tsa, self.broker, self.arbiter.pk)
         self.assertEqual(self.ler(), [])
         self.assertEqual(self.isp_b.rejected[0], (1, "época 0 já tinha acabado"))
 
@@ -166,6 +181,84 @@ class TestLer(Base):
         self.publicar()
         self.fc.revoke_member("ISP-A")
         self.assertEqual(len(self.ler()), 1)
+
+
+class TestPseudonimos(Base):
+    def test_join_recebe_pseudonimo_certificado(self):
+        p = self.isp_a.pseudonyms[0]
+        msg = pseudonym_message(0, p["pk"])
+        self.assertTrue(cu.blind_verify(self.fc.blind_pk(0), msg, p["cert"]))
+
+    def test_pseudonimos_diferentes_por_membro_e_por_epoca(self):
+        self.assertNotEqual(self.isp_a.pseudonyms[0]["pk"], self.isp_b.pseudonyms[0]["pk"])
+        self.fc.new_epoch()
+        self.isp_a.sync_epoch(self.fc)
+        self.assertNotEqual(self.isp_a.pseudonyms[0]["pk"], self.isp_a.pseudonyms[1]["pk"])
+
+    def test_nao_pede_dois_pseudonimos_na_mesma_epoca(self):
+        with self.assertRaises(PermissionError):
+            self.isp_a.get_pseudonym(self.fc, 0)
+
+    def test_revogado_nao_recebe_pseudonimo(self):
+        self.fc.revoke_member("ISP-B")
+        with self.assertRaises(PermissionError):
+            self.isp_b.get_pseudonym(self.fc, 1)
+
+    def test_envelope_assinado_e_sem_identidade_em_claro(self):
+        self.publicar()
+        env = self.broker.get(1)
+        self.assertEqual(env["pseudonym_pk"], self.isp_a.pseudonyms[0]["pk"])
+        pk = cu.public_key_from_bytes(env["pseudonym_pk"])
+        self.assertTrue(cu.verify(pk, env["signature"], signed_bytes(env)))
+        self.assertNotIn("ISP-A", json.dumps({k: str(v) for k, v in env.items()}))
+
+    def test_autor_guardado_pelo_pseudonimo(self):
+        rid = self.publicar()
+        self.ler()
+        self.assertEqual(self.isp_b.seen_reports[rid]["pseudonym"],
+                         self.isp_a.pseudonyms[0]["pk"])
+
+    def test_mesmo_pseudonimo_na_mesma_epoca(self):
+        # unlinkability por época: dois relatórios da mesma época têm o mesmo pseudónimo
+        self.publicar()
+        self.publicar()
+        self.assertEqual(self.broker.get(1)["pseudonym_pk"], self.broker.get(2)["pseudonym_pk"])
+
+
+class TestAtaquesAoPseudonimo(Base):
+    def test_pseudonimo_inventado_e_rejeitado(self):
+        # não-membro: gera um pseudónimo e um "certificado" ao calhas
+        self.publicar()
+        env = self.broker.log[0]
+        sk, pk = cu.new_signing_keypair()
+        env["pseudonym_pk"] = cu.public_key_bytes(pk)
+        env["pseudonym_cert"] = 12345
+        env["signature"] = cu.sign(sk, signed_bytes(env))
+        env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
+        self.assertEqual(self.ler(), [])
+        self.assertEqual(self.isp_b.rejected[0], (1, "certificado do pseudónimo inválido"))
+
+    def test_certificado_de_outra_epoca_e_rejeitado(self):
+        # pseudónimo da época 0 usado num envelope da época 1
+        cert_antigo = self.isp_a.pseudonyms[0]
+        self.fc.new_epoch()
+        self.publicar()
+        env = self.broker.log[0]
+        env["pseudonym_pk"], env["pseudonym_cert"] = cert_antigo["pk"], cert_antigo["cert"]
+        env["signature"] = cu.sign(cert_antigo["sk"], signed_bytes(env))
+        env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
+        self.assertEqual(self.ler(), [])
+        self.assertEqual(self.isp_b.rejected[0], (1, "certificado do pseudónimo inválido"))
+
+    def test_trocar_o_pseudonimo_pelo_de_outro_e_rejeitado(self):
+        # o Broker põe o pseudónimo (e o certificado) do ISP-B no envelope do ISP-A
+        self.publicar()
+        env = self.broker.log[0]
+        env["pseudonym_pk"] = self.isp_b.pseudonyms[0]["pk"]
+        env["pseudonym_cert"] = self.isp_b.pseudonyms[0]["cert"]
+        env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
+        self.assertEqual(self.ler(), [])
+        self.assertEqual(self.isp_b.rejected[0], (1, "assinatura do pseudónimo inválida"))
 
 
 if __name__ == "__main__":
