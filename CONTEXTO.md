@@ -3,7 +3,7 @@
 Este ficheiro tem **tudo o que é preciso saber para continuar o trabalho**: o enunciado, o que o professor disse, as decisões do grupo, o desenho criptográfico, o estado do código e o que falta.
 Para continuar com o Claude, basta enviar-lhe este ficheiro, o zip do repositório e o PDF do enunciado.
 
-Última atualização: 17 nov 2026, com as fases 2, 3 e 4 concluídas e 90 testes a passar.
+Última atualização: 23 nov 2026, com as fases 2, 3 e 4 concluídas e 93 testes a passar. A fase 5 (corroborações) ainda não está feita.
 
 ---
 
@@ -72,11 +72,12 @@ Ainda está por confirmar com o professor se o Coordinator, a TSA e o Arbiter ta
 2. **Fim de época marcado na TSA (o revogado não publica com a chave antiga).**
    - No `new_epoch`, o Coordinator pede um carimbo à TSA e guarda o n.º de série.
    - Um envelope da época `e` com um n.º de série **maior** do que o início da época `e+1` é rejeitado.
-3. **Pseudónimo por época (anonimato e autenticidade).** *(fase 4)*
+3. **Pseudónimo por época (anonimato e autenticidade).** ✅
    - Cada membro gera um par Ed25519 e o Coordinator assina-o com **assinatura cega RSA**, um por membro por época.
    - O Coordinator sabe QUEM pede, mas não vê O QUE assina.
    - O Coordinator usa um **par RSA diferente em cada época**.
-4. **`identity_escrow` (accountability).** *(fase 4)*
+   - A mensagem assinada às cegas é `"<época>|" + pseudónimo` (`pseudonym_message`), para o certificado só valer naquela época.
+4. **`identity_escrow` (accountability).** ✅
    - Cada relatório leva o nome do autor e uma assinatura com a sua chave Ed25519 de **identidade** (sobre o hash do relatório).
    - Tudo isto vai cifrado com a chave pública do Arbiter (cifra híbrida AES + RSA).
    - Fica **dentro** do ciphertext. Só o Arbiter o abre, e só quando um membro lhe dá a chave da época numa disputa. O autor não pode negar.
@@ -84,51 +85,57 @@ Ainda está por confirmar com o professor se o Coordinator, a TSA e o Arbiter ta
    - Carimba o hash do envelope **sem** o campo `timestamp`.
    - O n.º de série dá a ordem.
    - Na anti-replay, o membro rejeita `report_id` repetidos, e o Broker rejeita envelopes exatamente iguais.
-6. **Corroborações.** *(fase 5)*
+6. **Corroborações.** ⬜ *(fase 5)*
    - Vão assinadas com o pseudónimo e **sem** escrow, por isso nunca são reveláveis.
    - Duplicado: o mesmo pseudónimo no mesmo relatório.
    - Autocorroboração: o pseudónimo igual ao do autor.
-7. **Disputa.** *(fase 4)*
+7. **Disputa.** ✅
    - O membro dá ao Arbiter o n.º (`seq`) do envelope e a chave da época.
    - O Arbiter vai buscar o envelope ao Broker (não confia no queixoso), decifra, abre o escrow e verifica a assinatura com a chave de identidade, que pede ao Coordinator.
+   - Resultado `{"report_id", "member_id", "valid"}`. Escrow com lixo, ou com o nome de outro membro, dá `member_id = None` e `valid = False`. Uma chave da época errada dá erro (a culpa é de quem abriu a disputa, não se acusa ninguém).
 8. **Unlinkability escolhida: por época** (o mesmo pseudónimo durante toda a época).
 
 ### O envelope (o dict que vai para o Broker)
 
-Estado atual (fase 3):
+Estado atual (fase 4):
 ```python
 {
     "type": "report",           # cabeçalho, em claro (é o AAD do AES-GCM)
     "epoch": 0,                 # cabeçalho, em claro (para escolher a chave)
     "nonce": b"...",            # 12 bytes do AES-GCM
     "ciphertext": b"...",       # AES-GCM(chave_da_época, plaintext, aad = cabeçalho)
+    "pseudonym_pk": b"...",     # 32 bytes: a chave pública Ed25519 do pseudónimo
+    "pseudonym_cert": 1234...,  # inteiro: a assinatura cega RSA do Coordinator
+    "signature": b"...",        # Ed25519 do pseudónimo sobre tudo menos signature e timestamp
     "timestamp": {"hash", "time", "serial", "signature"},  # token da TSA
 }
 ```
-
-A fase 4 acrescenta: `pseudonym_pk`, `pseudonym_cert` e `signature`. A `signature` é feita pelo pseudónimo sobre o cabeçalho e o ciphertext.
+Funções em `src/envelope.py`: `envelope_hash` (o que a TSA carimba), `signed_bytes` (o que o pseudónimo assina), `pseudonym_message` (o que o Coordinator assina às cegas) e `report_hash` (o que o autor assina no escrow).
 
 Plaintext:
-- **relatório:** `{"report": <JSON>}`. Na fase 4 junta-se o `"identity_escrow": <cifrado para o Arbiter>`
+- **relatório:** `{"report": <JSON>, "identity_escrow": <cifrado para o Arbiter, em hex>}`
 - **corroboração** (fase 5): `{"report_id", "corroboration_id"}`
 
 O `envelope_hash` (em `src/envelope.py`) transforma o envelope em JSON com as chaves ordenadas, sem o `timestamp`, com os bytes em hex, e faz o SHA-256.
 
-### O que o `Member.fetch` verifica, por esta ordem
+### O que o `Member.fetch` verifica, por esta ordem (em `_check_envelope`)
 1. O carimbo da TSA é válido e é deste envelope.
 2. A época do envelope ainda estava aberta quando foi carimbado.
-3. O membro tem a chave da época. Se não a tiver, pede-a, e se for recusada (revogado) o envelope é rejeitado.
-4. O envelope decifra com AES-GCM e o cabeçalho como AAD.
-5. O `report_id` ainda não foi visto (anti-replay).
-6. O relatório tem o formato válido.
+3. O pseudónimo tem um certificado cego válido do Coordinator **para a época do envelope**.
+4. A assinatura do pseudónimo sobre o envelope é válida.
+5. O membro tem a chave da época. Se não a tiver, pede-a, e se for recusada (revogado) o envelope é rejeitado.
+6. O envelope decifra com AES-GCM e o cabeçalho como AAD.
+7. O `report_id` ainda não foi visto (anti-replay).
+8. O relatório tem o formato válido.
 
-Fase 4: o certificado cego do pseudónimo e a assinatura do pseudónimo.
 Fase 5: as regras das corroborações.
+
+Um envelope mal formado (campos em falta, tipos errados, lixo cifrado) é rejeitado como "envelope mal formado" e **não para o `fetch`**. Senão qualquer um bloqueava a leitura a todos.
 
 Cada envelope rejeitado fica em `member.rejected` como `(seq, motivo)`. É útil para os testes de ataque e para os prints.
 
 ### Como um membro sabe que a época mudou
-- **Antes de publicar**, chama `member.sync_epoch(coordinator)`. Pergunta qual é a época atual e, se for nova, pede a chave.
+- **Antes de publicar**, chama `member.sync_epoch(coordinator)`. Pergunta qual é a época atual e, se for nova, pede a chave e o pseudónimo.
 - **Ao ler**, se aparecer um envelope de uma época de que não tem a chave, o `fetch` pede-a sozinho. É isto que cobre os membros que estiveram offline.
 - É um modelo **pull**: é o membro que pergunta. A alternativa **push** era o Coordinator publicar um aviso de "época nova" no Kafka. Esta comparação pode ir para o relatório.
 
@@ -152,7 +159,7 @@ Cada envelope rejeitado fica em `member.rejected` como `(seq, motivo)`. É útil
 | `src/tsa.py`: `timestamp`, `verify_token` | ✅ |
 | `src/coordinator.py`: `register_member`, `is_active`, `revoke_member`, `get_sign_pk`, `new_epoch` (com o marco na TSA), `epoch_end_serial` e `get_epoch_key` | ✅ |
 | `src/coordinator.py`: `sign_pseudonym` | ✅ |
-| `src/member.py`: `join`, `update_epoch_key`, `sync_epoch`, `publish_report` (cifrado, ainda sem pseudónimo e escrow) e `fetch` (as verificações 1 a 6) | ✅ |
+| `src/member.py`: `join`, `update_epoch_key`, `sync_epoch`, `publish_report` (cifrado, assinado pelo pseudónimo e com escrow) e `fetch` (as verificações 1 a 8) | ✅ |
 | `src/member.py`: `get_pseudonym`, `identity_escrow`, envelope assinado pelo pseudónimo, verificação do certificado e da assinatura no `fetch`, `open_dispute` | ✅ |
 | `src/member.py`: `corroborate` e `confidence` | ⬜ fase 5 |
 | `src/arbiter.py`: `resolve_dispute` | ✅ |
@@ -161,7 +168,7 @@ Cada envelope rejeitado fica em `member.rejected` como `(seq, motivo)`. É útil
 | Interface CLI | ⬜ |
 | Relatório | ⬜ |
 
-**Testes:** 90 a passar, em `test_crypto_utils`, `test_report`, `test_envelope`, `test_broker`, `test_tsa`, `test_coordinator`, `test_member` e `test_arbiter`.
+**Testes:** 93 a passar, em `test_crypto_utils`, `test_report`, `test_envelope`, `test_broker`, `test_tsa`, `test_coordinator`, `test_member` e `test_arbiter`.
 
 Correr os testes **na pasta principal**:
 ```bash
@@ -181,16 +188,12 @@ python3 -m unittest discover -s tests -t . -v
 - um membro que reassina um envelope com o `type` mudado (apanhado pelo AAD)
 - um escrow com lixo (a disputa declara o relatório inválido)
 - um membro que põe o nome de outro no escrow (o Arbiter não acusa ninguém)
+- um envelope mal formado (rejeitado sem parar o `fetch`)
 
 ## 7. O que falta (pela ordem)
 
-1. **Fase 4: pseudónimos e accountability**
-   - `Coordinator.sign_pseudonym`: um por membro por época, só para a época atual e recusado a revogados.
-   - `Member.get_pseudonym`: blind, depois sign, depois unblind. Chamado no `join` e no `sync_epoch`.
-   - `publish_report`: acrescentar o `identity_escrow` ao plaintext e assinar o envelope com o pseudónimo e o certificado.
-   - `fetch`: verificar o certificado cego (com a chave da época do envelope) e a assinatura do pseudónimo. Guardar o pseudónimo do autor em `seen_reports`.
-   - `Arbiter.resolve_dispute` e `Member.open_dispute`.
-2. **Fase 5: corroborações** (`corroborate`, `confidence`, e rejeitar duplicados e autocorroborações). O `main.py` passa a correr do início ao fim.
+1. ~~Fase 4: pseudónimos e accountability~~ ✅ (feita a 17 nov)
+2. **Fase 5: corroborações** ⬅️ a seguir (`corroborate`, `confidence`, e rejeitar duplicados e autocorroborações no `_check_envelope`). O `main.py` passa a correr do início ao fim.
 3. **Kafka e separação**
    - O Kafka no Docker e um `KafkaBroker` com os mesmos `publish`, `fetch` e `get`. Os envelopes passam a bytes.
    - Atenção: o Kafka não rejeita envelopes repetidos.

@@ -5,7 +5,7 @@ from src import crypto_utils as cu
 from src.arbiter import Arbiter
 from src.broker import Broker
 from src.coordinator import Coordinator
-from src.envelope import envelope_hash, pseudonym_message, signed_bytes
+from src.envelope import envelope_bytes, envelope_hash, pseudonym_message, signed_bytes
 from src.member import Member
 from src.report import new_report_id
 from src.tsa import TSA
@@ -259,6 +259,39 @@ class TestAtaquesAoPseudonimo(Base):
         env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
         self.assertEqual(self.ler(), [])
         self.assertEqual(self.isp_b.rejected[0], (1, "assinatura do pseudónimo inválida"))
+
+
+class TestEnvelopesMalFormados(Base):
+    """Um envelope estragado é rejeitado e NÃO impede de ler os seguintes."""
+
+    def test_envelope_sem_campos_nao_bloqueia_o_fetch(self):
+        # qualquer um (até de fora) pede um carimbo à TSA e publica isto
+        lixo = {"type": "report", "epoch": 0}
+        lixo["timestamp"] = self.tsa.timestamp(envelope_hash(lixo))
+        self.broker.publish(lixo)
+        rid = self.publicar()                    # um relatório bom a seguir
+        lidas = self.ler()
+        self.assertEqual([m["report"]["report_id"] for m in lidas], [rid])
+        self.assertEqual(self.isp_b.rejected[0], (1, "envelope mal formado"))
+
+    def test_envelope_que_nem_e_um_dict(self):
+        self.broker.publish("isto não é um envelope")
+        self.publicar()
+        self.assertEqual(len(self.ler()), 1)
+        self.assertEqual(self.isp_b.rejected[0], (1, "envelope mal formado"))
+
+    def test_membro_que_cifra_lixo(self):
+        # um MEMBRO cifra algo que não é JSON (carimbo, pseudónimo e AES-GCM válidos)
+        key = self.isp_a.epoch_keys[0]
+        header = {"type": "report", "epoch": 0}
+        nonce, ct = cu.aes_encrypt(key, b"isto nao e json", aad=envelope_bytes(header))
+        env = {**header, "nonce": nonce, "ciphertext": ct}
+        self.isp_a._sign_envelope(env, 0)
+        env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
+        self.broker.publish(env)
+        self.publicar()
+        self.assertEqual(len(self.ler()), 1)
+        self.assertEqual(self.isp_b.rejected[0], (1, "envelope mal formado"))
 
 
 if __name__ == "__main__":

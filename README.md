@@ -20,11 +20,12 @@ src/                  o nosso package (importado por todas as partes)
   broker.py           guarda e distribui envelopes (vai ser o Kafka)    ✅ feito
   tsa.py              timestamps                                        ✅ feito
   coordinator.py      registo, revogação, épocas                        ✅ feito
-                      pseudónimos (assinatura cega)                     ⬜ fase 4
-  member.py           entrar, publicar e ler cifrado                    ✅ feito
-                      pseudónimo, escrow, corroborar, disputas          ⬜ fases 4-5
-  arbiter.py          resolve disputas                                  ⬜ fase 4
-tests/                testes unitários e de ataque (66 a passar)
+                      pseudónimos (assinatura cega)                     ✅ feito
+  member.py           entrar, publicar e ler cifrado, pseudónimo,       ✅ feito
+                      escrow, disputas
+                      corroborar                                        ⬜ fase 5
+  arbiter.py          resolve disputas                                  ✅ feito
+tests/                testes unitários e de ataque (93 a passar)
 examples/             relatório de exemplo do enunciado
 docs/                 desenho e perguntas ao professor
 ```

@@ -195,75 +195,87 @@ class Member:
             # da próxima vez só pedimos o que vier depois deste
             self.last_seq = seq
 
-            # 1. o carimbo é da TSA e é deste envelope? (senão foi alterado)
-            if not tsa.verify_token(envelope["timestamp"], envelope_hash(envelope)):
-                self.rejected.append((seq, "carimbo da TSA inválido"))
-                continue
+            # Um envelope mal formado (campo em falta, tipo errado, lixo cifrado...)
+            # não pode parar o fetch: senão qualquer um bloqueava a leitura a todos.
+            try:
+                resultado = self._check_envelope(seq, envelope, coordinator, tsa)
+            except (KeyError, TypeError, ValueError, AttributeError):
+                resultado = "envelope mal formado"
 
-            # 2. a época do envelope ainda estava aberta quando foi carimbado?
-            #    (um revogado tem a chave antiga, mas o carimbo dele é posterior
-            #     ao início da época nova, e a TSA não deixa mentir na ordem)
-            epoch = envelope["epoch"]
-            fim = coordinator.epoch_end_serial(epoch)
-            if fim is not None and envelope["timestamp"]["serial"] > fim:
-                self.rejected.append((seq, f"época {epoch} já tinha acabado"))
-                continue
-
-            # 3. o pseudónimo foi certificado pelo Coordinator NESTA época?
-            #    (com a chave cega da época do envelope: um certificado de outra
-            #     época, ou um pseudónimo inventado, não passa)
-            if not self._valid_pseudonym(envelope, coordinator):
-                self.rejected.append((seq, "certificado do pseudónimo inválido"))
-                continue
-
-            # 4. a assinatura do pseudónimo é válida? (senão foi alterado por alguém
-            #    que não tem a chave privada do pseudónimo)
-            pseudonym_pk = cu.public_key_from_bytes(envelope["pseudonym_pk"])
-            if not cu.verify(pseudonym_pk, envelope["signature"], signed_bytes(envelope)):
-                self.rejected.append((seq, "assinatura do pseudónimo inválida"))
-                continue
-
-            # 5. temos a chave da época do envelope? se não, pedimo-la
-            #    (quem esteve offline pode ter perdido uma mudança de época)
-            if epoch not in self.epoch_keys:
-                try:
-                    self.update_epoch_key(coordinator, epoch)
-                except PermissionError:
-                    self.rejected.append((seq, f"sem chave da época {epoch}"))
-                    continue
-
-            # 6. decifrar (o cabeçalho tem de ser o mesmo, porque é o AAD)
-            header = {"type": envelope["type"], "epoch": epoch}
-            plaintext = cu.aes_decrypt(self.epoch_keys[epoch], envelope["nonce"],
-                                       envelope["ciphertext"], aad=envelope_bytes(header))
-            if plaintext is None:
-                self.rejected.append((seq, "não decifra (alterado ou chave errada)"))
-                continue
-            content = json.loads(plaintext)
-
-            if envelope["type"] == "report":
-                report = content["report"]
-                rid = report.get("report_id")
-
-                # 7. anti-replay: este report_id já apareceu antes?
-                if rid in self.seen_reports:
-                    self.rejected.append((seq, "report_id repetido (replay)"))
-                    continue
-
-                # 8. o relatório cumpre o formato do enunciado?
-                if validate_report(report):
-                    self.rejected.append((seq, "relatório com formato inválido"))
-                    continue
-
-                # tudo bem: guardar com o pseudónimo do autor
-                # (para rejeitar autocorroborações e para abrir disputas)
-                self.seen_reports[rid] = {"report": report,
-                                          "pseudonym": envelope["pseudonym_pk"],
-                                          "seq": seq, "epoch": epoch}
-                validas.append({"seq": seq, "type": "report", "report": report,
-                                "pseudonym": envelope["pseudonym_pk"]})
+            if isinstance(resultado, str):      # texto = motivo da rejeição
+                self.rejected.append((seq, resultado))
+            elif resultado is not None:         # dict = mensagem válida
+                validas.append(resultado)
 
         return validas
+
+    def _check_envelope(self, seq: int, envelope: dict, coordinator, tsa):
+        """Verifica UM envelope.
+
+        Devolve a mensagem válida (dict), o motivo da rejeição (str),
+        ou None se for um tipo que ainda não tratamos.
+        """
+        # 1. o carimbo é da TSA e é deste envelope? (senão foi alterado)
+        if not tsa.verify_token(envelope["timestamp"], envelope_hash(envelope)):
+            return "carimbo da TSA inválido"
+
+        # 2. a época do envelope ainda estava aberta quando foi carimbado?
+        #    (um revogado tem a chave antiga, mas o carimbo dele é posterior
+        #     ao início da época nova, e a TSA não deixa mentir na ordem)
+        epoch = envelope["epoch"]
+        fim = coordinator.epoch_end_serial(epoch)
+        if fim is not None and envelope["timestamp"]["serial"] > fim:
+            return f"época {epoch} já tinha acabado"
+
+        # 3. o pseudónimo foi certificado pelo Coordinator NESTA época?
+        #    (com a chave cega da época do envelope: um certificado de outra
+        #     época, ou um pseudónimo inventado, não passa)
+        if not self._valid_pseudonym(envelope, coordinator):
+            return "certificado do pseudónimo inválido"
+
+        # 4. a assinatura do pseudónimo é válida? (senão foi alterado por alguém
+        #    que não tem a chave privada do pseudónimo)
+        pseudonym_pk = cu.public_key_from_bytes(envelope["pseudonym_pk"])
+        if not cu.verify(pseudonym_pk, envelope["signature"], signed_bytes(envelope)):
+            return "assinatura do pseudónimo inválida"
+
+        # 5. temos a chave da época do envelope? se não, pedimo-la
+        #    (quem esteve offline pode ter perdido uma mudança de época)
+        if epoch not in self.epoch_keys:
+            try:
+                self.update_epoch_key(coordinator, epoch)
+            except PermissionError:
+                return f"sem chave da época {epoch}"
+
+        # 6. decifrar (o cabeçalho tem de ser o mesmo, porque é o AAD)
+        header = {"type": envelope["type"], "epoch": epoch}
+        plaintext = cu.aes_decrypt(self.epoch_keys[epoch], envelope["nonce"],
+                                   envelope["ciphertext"], aad=envelope_bytes(header))
+        if plaintext is None:
+            return "não decifra (alterado ou chave errada)"
+        content = json.loads(plaintext)
+
+        if envelope["type"] == "report":
+            report = content["report"]
+            rid = report.get("report_id")
+
+            # 7. anti-replay: este report_id já apareceu antes?
+            if rid in self.seen_reports:
+                return "report_id repetido (replay)"
+
+            # 8. o relatório cumpre o formato do enunciado?
+            if validate_report(report):
+                return "relatório com formato inválido"
+
+            # tudo bem: guardar com o pseudónimo do autor
+            # (para rejeitar autocorroborações e para abrir disputas)
+            self.seen_reports[rid] = {"report": report,
+                                      "pseudonym": envelope["pseudonym_pk"],
+                                      "seq": seq, "epoch": epoch}
+            return {"seq": seq, "type": "report", "report": report,
+                    "pseudonym": envelope["pseudonym_pk"]}
+
+        return None  # (fase 5) corroborações
 
     @staticmethod
     def _valid_pseudonym(envelope: dict, coordinator) -> bool:
