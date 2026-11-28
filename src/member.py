@@ -8,7 +8,7 @@ import json
 
 from src import crypto_utils as cu
 from src.envelope import (envelope_bytes, envelope_hash, pseudonym_message,
-                          report_hash, signed_bytes)
+                          report_hash, roster_bytes, signed_bytes)
 from src.report import new_report_id, validate_report
 
 
@@ -16,13 +16,17 @@ class Member:
     def __init__(self, member_id: str):
         self.member_id = member_id
 
-        # chave RSA: para receber a chave de grupo cifrada
+        # chave RSA: para receber as cópias da chave de cada relatório
         self.rsa_sk, self.rsa_pk = cu.new_rsa_keypair()
         # chave Ed25519 de longo prazo: a "identidade" (usada no campo para o Arbiter)
         self.sign_sk, self.sign_pk = cu.new_signing_keypair()
 
-        self.epoch_keys = {}   # epoch -> chave AES
         self.pseudonyms = {}   # epoch -> {"sk": ..., "pk": ..., "cert": int}
+
+        # a última lista (assinada) dos membros ativos, e a sua versão:
+        # quem publica faz uma cópia da chave do relatório para cada membro dela
+        self.roster = None
+        self.roster_version = 0
 
         self.last_seq = 0      # última mensagem lida do Broker (para quem esteve offline)
         # report_id -> {"report": ..., "pseudonym": pk do autor, "seq": n, "epoch": e}
@@ -30,35 +34,43 @@ class Member:
         #  servem para abrir disputas)
         self.seen_reports = {}
         self.corroborations = {}       # report_id -> set(pseudónimos que corroboraram)
+        self.my_reports = set()        # report_ids que NÓS publicámos (não os podemos corroborar)
+        self.my_corroborations = set() # report_ids que já corroborámos (só uma vez)
         self.rejected = []             # (seq, motivo) de cada envelope rejeitado no fetch
 
     # --------------------------------------------------------------- entrada
     def join(self, coordinator) -> None:
-        """Regista-se no Coordinator e obtém a chave e o pseudónimo da época atual."""
+        """Regista-se no Coordinator e obtém o pseudónimo da época atual e a lista."""
         # 1. dar ao Coordinator as chaves PÚBLICAS (as privadas nunca saem daqui)
         coordinator.register_member(self.member_id, self.rsa_pk, self.sign_pk)
-        # 2. receber a chave do grupo da época atual
-        self.update_epoch_key(coordinator, coordinator.epoch)
-        # 3. pedir o pseudónimo (assinado às cegas) da época atual
+        # 2. pedir o pseudónimo (assinado às cegas) da época atual
         self.get_pseudonym(coordinator, coordinator.epoch)
+        # 3. ir buscar a lista dos membros ativos
+        self.update_roster(coordinator)
 
-    def update_epoch_key(self, coordinator, epoch: int) -> None:
-        """Pede a chave da época ao Coordinator e decifra-a com a chave RSA privada."""
-        # vem cifrada com a nossa chave pública RSA (o Coordinator recusa se estivermos revogados)
-        enc = coordinator.get_epoch_key(self.member_id, epoch)
-        # só a nossa chave privada a abre
-        self.epoch_keys[epoch] = cu.rsa_decrypt(self.rsa_sk, enc)
+    def update_roster(self, coordinator) -> None:
+        """Vai buscar a lista dos membros ativos e confirma que é verdadeira e recente."""
+        roster = coordinator.get_roster()
+        # assinada pelo Coordinator (o papel de CA)? senão alguém no meio trocou
+        # as chaves públicas (man-in-the-middle).
+        # (no mundo real a ca_pk vinha instalada à partida, como a de uma CA raiz)
+        if not cu.verify(coordinator.ca_pk, roster["signature"], roster_bytes(roster)):
+            raise ValueError("lista dos membros com assinatura inválida")
+        # mais antiga do que a que já temos? é uma lista velha reenviada (replay)
+        if roster["version"] < self.roster_version:
+            raise ValueError("lista dos membros antiga (replay)")
+        self.roster = roster
+        self.roster_version = roster["version"]
 
     def sync_epoch(self, coordinator) -> int:
-        """Pergunta ao Coordinator qual é a época atual e, se for nova, pede a chave.
+        """Atualiza a lista e, se a época for nova, pede o pseudónimo dela.
 
         Chamar antes de publicar. Devolve a época atual.
-        (Se estivermos revogados, o update_epoch_key dá PermissionError.)
+        (Se estivermos revogados, o Coordinator recusa o pseudónimo: PermissionError.)
         """
+        # a lista muda sem mudar de época (quando alguém entra): pedir sempre
+        self.update_roster(coordinator)
         epoch = coordinator.epoch
-        if epoch not in self.epoch_keys:
-            self.update_epoch_key(coordinator, epoch)
-        # pseudónimo à parte: o fetch pode ter ido buscar a chave sem o pseudónimo
         if epoch not in self.pseudonyms:
             self.get_pseudonym(coordinator, epoch)
         return epoch
@@ -99,48 +111,92 @@ class Member:
         """Publica um relatório. Devolve o report_id.
 
         1. validar o relatório (validate_report)
-        2. identity_escrow = cu.hybrid_encrypt(arbiter_pk, member_id + assinatura
-           com a chave de LONGO PRAZO sobre o hash do relatório)
-           -> só o Arbiter consegue abrir, e o membro não pode negar (assinou)
-        3. plaintext = relatório + identity_escrow
-        4. cifrar com AES-GCM e a chave da época (cabeçalho como AAD)
-        5. assinar o envelope com o PSEUDÓNIMO + juntar o certificado cego
-        6. pedir timestamp à TSA sobre o hash do envelope
-        7. broker.publish(envelope)
-
+        2. identity_escrow: o nosso nome + assinatura com a chave de IDENTIDADE
+           sobre o hash do relatório, cifrados para o Arbiter
+        3. conteúdo = relatório + identity_escrow
+        4. _send: chave nova + cópias para cada membro + assinatura do
+           pseudónimo + carimbo da TSA + Broker
         """
         # 1. o relatório cumpre o formato do enunciado?
         erros = validate_report(report)
         if erros:
             raise ValueError("relatório inválido: " + "; ".join(erros))
 
-        # 2. precisamos da chave e do pseudónimo da época
-        #    (um revogado não tem os da época atual)
-        if epoch not in self.epoch_keys or epoch not in self.pseudonyms:
-            raise PermissionError(f"não temos a chave ou o pseudónimo da época {epoch}")
-        key = self.epoch_keys[epoch]
-
-        # 3. o que vai escondido: o relatório e a identidade cifrada para o Arbiter
+        # 2 e 3. o que vai escondido: o relatório e a identidade cifrada para o Arbiter
         content = {"report": report,
                    "identity_escrow": self._identity_escrow(report, arbiter_pk)}
-        plaintext = json.dumps(content).encode()
 
-        # 4. cifrar com AES-GCM. O cabeçalho vai em claro mas entra como AAD:
-        #    se alguém o mudar, a decifragem falha.
-        header = {"type": "report", "epoch": epoch}
+        # 4. cifrar, assinar, carimbar e publicar
+        self._send("report", content, epoch, tsa, broker)
+        self.my_reports.add(report["report_id"])
+        return report["report_id"]
+
+    def corroborate(self, report_id: str, epoch: int, tsa, broker) -> str:
+        """Corrobora ("eu também vi isto") um relatório de OUTRO membro.
+
+        Igual a publicar, mas o conteúdo é só {"report_id", "corroboration_id"}
+        e NÃO leva identity_escrow: quem corrobora nunca é revelado, nem ao Arbiter.
+        Devolve o corroboration_id.
+        """
+        # só se corrobora o que já lemos
+        if report_id not in self.seen_reports:
+            raise KeyError(f"relatório {report_id} desconhecido (fazer fetch primeiro)")
+        # nunca o nosso próprio relatório
+        if report_id in self.my_reports:
+            raise ValueError("não se pode corroborar o próprio relatório")
+        # só uma vez por relatório
+        if report_id in self.my_corroborations:
+            raise ValueError("este relatório já foi corroborado por nós")
+        # só na época do relatório (ver _check_envelope: senão, com um
+        # pseudónimo novo, um membro podia corroborar duas vezes)
+        if epoch != self.seen_reports[report_id]["epoch"]:
+            raise ValueError("a época do relatório já acabou: já não se pode corroborar")
+
+        corroboration_id = new_report_id()   # também é um UUID v4
+        content = {"report_id": report_id, "corroboration_id": corroboration_id}
+        self._send("corroboration", content, epoch, tsa, broker)
+        self.my_corroborations.add(report_id)
+        return corroboration_id
+
+    def _send(self, msg_type: str, content: dict, epoch: int, tsa, broker) -> None:
+        """O que publicar e corroborar têm em comum: cifrar, assinar, carimbar, publicar."""
+        # precisamos do pseudónimo da época (um revogado não tem o da época atual)
+        # e da lista dos membros (para quem vamos fazer cópias da chave)
+        if epoch not in self.pseudonyms:
+            raise PermissionError(f"não temos o pseudónimo da época {epoch}")
+        if self.roster is None:
+            raise PermissionError("não temos a lista dos membros (fazer sync_epoch)")
+
+        # 1. uma chave NOVA só para esta mensagem (a chave de sessão)
+        #    e cifrar com AES-GCM. O cabeçalho vai em claro mas entra como AAD.
+        key = cu.new_aes_key()
+        header = {"type": msg_type, "epoch": epoch}
+        plaintext = json.dumps(content).encode()
         nonce, ciphertext = cu.aes_encrypt(key, plaintext, aad=envelope_bytes(header))
 
-        envelope = {**header, "nonce": nonce, "ciphertext": ciphertext}
+        # 2. uma cópia da chave para cada membro da lista, fechada com a chave
+        #    pública RSA desse membro (nós incluídos). O Coordinator não está
+        #    na lista: não recebe cópia, não consegue ler.
+        envelope = {**header, "keys": self._copies_of_key(key),
+                    "nonce": nonce, "ciphertext": ciphertext}
 
-        # 5. assinar com o pseudónimo e juntar o certificado do Coordinator
+        # 3. assinar com o pseudónimo e juntar o certificado do Coordinator
+        #    (a assinatura também cobre as cópias da chave: ninguém as troca)
         self._sign_envelope(envelope, epoch)
 
-        # 6. pedir o carimbo à TSA (só lhe enviamos o hash) e pô-lo no envelope
+        # 4. pedir o carimbo à TSA (só lhe enviamos o hash) e pô-lo no envelope
         envelope["timestamp"] = tsa.timestamp(envelope_hash(envelope))
 
-        # 7. entregar ao Broker
+        # 5. entregar ao Broker
         broker.publish(envelope)
-        return report["report_id"]
+
+    def _copies_of_key(self, key: bytes) -> dict:
+        """member_id -> a chave cifrada com a chave pública RSA desse membro."""
+        copias = {}
+        for member_id, rsa_pk_bytes in self.roster["members"].items():
+            rsa_pk = cu.rsa_public_key_from_bytes(rsa_pk_bytes)
+            copias[member_id] = cu.rsa_encrypt(rsa_pk, key)
+        return copias
 
     def _identity_escrow(self, report: dict, arbiter_pk) -> dict:
         """Quem é o autor + assinatura com a chave de IDENTIDADE, cifrado para o Arbiter.
@@ -164,15 +220,6 @@ class Member:
         envelope["pseudonym_cert"] = pseudonym["cert"]
         # a assinatura cobre tudo o que está acima (cabeçalho, ciphertext, pseudónimo...)
         envelope["signature"] = cu.sign(pseudonym["sk"], signed_bytes(envelope))
-
-    def corroborate(self, report_id: str, epoch: int, tsa, broker) -> None:
-        """Corrobora um relatório de outro membro.
-
-        Igual ao publish_report, mas o conteúdo é só {"report_id", "corroboration_id"}
-        e não leva identity_escrow (os corroboradores nunca são revelados).
-        Não pode corroborar os próprios relatórios.
-        """
-        raise NotImplementedError
 
     # ----------------------------------------------------------------- ler
     def fetch(self, broker, coordinator, tsa) -> list:
@@ -239,17 +286,17 @@ class Member:
         if not cu.verify(pseudonym_pk, envelope["signature"], signed_bytes(envelope)):
             return "assinatura do pseudónimo inválida"
 
-        # 5. temos a chave da época do envelope? se não, pedimo-la
-        #    (quem esteve offline pode ter perdido uma mudança de época)
-        if epoch not in self.epoch_keys:
-            try:
-                self.update_epoch_key(coordinator, epoch)
-            except PermissionError:
-                return f"sem chave da época {epoch}"
+        # 5. há uma cópia da chave do relatório para nós?
+        #    (não há se fomos revogados antes, ou se entrámos depois)
+        copia = envelope["keys"].get(self.member_id)
+        if copia is None:
+            return "sem cópia da chave para nós"
+        # só a nossa chave privada RSA abre a nossa cópia
+        report_key = cu.rsa_decrypt(self.rsa_sk, copia)
 
         # 6. decifrar (o cabeçalho tem de ser o mesmo, porque é o AAD)
         header = {"type": envelope["type"], "epoch": epoch}
-        plaintext = cu.aes_decrypt(self.epoch_keys[epoch], envelope["nonce"],
+        plaintext = cu.aes_decrypt(report_key, envelope["nonce"],
                                    envelope["ciphertext"], aad=envelope_bytes(header))
         if plaintext is None:
             return "não decifra (alterado ou chave errada)"
@@ -269,13 +316,43 @@ class Member:
 
             # tudo bem: guardar com o pseudónimo do autor
             # (para rejeitar autocorroborações e para abrir disputas)
+            # (a chave do relatório guarda-se para o caso de uma disputa)
             self.seen_reports[rid] = {"report": report,
                                       "pseudonym": envelope["pseudonym_pk"],
-                                      "seq": seq, "epoch": epoch}
+                                      "seq": seq, "epoch": epoch, "key": report_key}
             return {"seq": seq, "type": "report", "report": report,
                     "pseudonym": envelope["pseudonym_pk"]}
 
-        return None  # (fase 5) corroborações
+        if envelope["type"] == "corroboration":
+            rid = content["report_id"]
+            pseudonym = envelope["pseudonym_pk"]
+
+            # 7. o relatório corroborado existe (e lemo-lo)?
+            if rid not in self.seen_reports:
+                return "corroboração de um relatório desconhecido"
+            relatorio = self.seen_reports[rid]
+
+            # 8. é da mesma época do relatório? (numa época nova o membro tem um
+            #    pseudónimo novo: podia corroborar outra vez, ou o seu próprio
+            #    relatório, sem se notar)
+            if epoch != relatorio["epoch"]:
+                return "corroboração de outra época"
+
+            # 9. autocorroboração: o pseudónimo é o do autor do relatório?
+            if pseudonym == relatorio["pseudonym"]:
+                return "autocorroboração"
+
+            # 10. duplicado: este pseudónimo já corroborou este relatório?
+            #     (é aqui que "um pseudónimo por membro por época" conta)
+            ja_corroboraram = self.corroborations.setdefault(rid, set())
+            if pseudonym in ja_corroboraram:
+                return "corroboração duplicada"
+
+            ja_corroboraram.add(pseudonym)
+            return {"seq": seq, "type": "corroboration", "report_id": rid,
+                    "pseudonym": pseudonym}
+
+        return "tipo de envelope desconhecido"
 
     @staticmethod
     def _valid_pseudonym(envelope: dict, coordinator) -> bool:
@@ -288,21 +365,25 @@ class Member:
         return cu.blind_verify(blind_pk, msg, envelope["pseudonym_cert"])
 
     def confidence(self, report_id: str) -> int:
-        """Número de corroborações independentes de um relatório."""
-        raise NotImplementedError
+        """Número de corroborações independentes de um relatório.
+
+        Cada membro conta sozinho, a partir do que leu e verificou no Broker:
+        não há nenhum servidor a contar (ninguém consegue falsificar o número).
+        """
+        return len(self.corroborations.get(report_id, set()))
 
     # ------------------------------------------------------------- disputas
     def open_dispute(self, arbiter, broker, coordinator, report_id: str, reason: str):
         """Pede ao Arbiter para revelar o autor de um relatório.
 
         Encontra o seq do envelope desse report_id e chama
-        arbiter.resolve_dispute(seq, chave_da_época_do_envelope, broker, coordinator, reason).
+        arbiter.resolve_dispute(seq, chave_do_relatório, broker, coordinator, reason).
         """
         # só dá para disputar o que já lemos (é aí que guardámos o seq e a época)
         if report_id not in self.seen_reports:
             raise KeyError(f"relatório {report_id} desconhecido (fazer fetch primeiro)")
         seen = self.seen_reports[report_id]
-        # damos ao Arbiter o n.º do envelope e a chave da época dele:
-        # o Arbiter vai buscá-lo ao Broker sozinho, não confia no que lhe dizemos
-        return arbiter.resolve_dispute(seen["seq"], self.epoch_keys[seen["epoch"]],
-                                       broker, coordinator, reason)
+        # damos ao Arbiter o n.º do envelope e a chave DESTE relatório (e não de
+        # uma época inteira): o Arbiter vai buscá-lo ao Broker sozinho e só
+        # consegue abrir este relatório
+        return arbiter.resolve_dispute(seen["seq"], seen["key"], broker, coordinator, reason)

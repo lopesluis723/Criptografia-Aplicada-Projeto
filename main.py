@@ -33,6 +33,7 @@ def main():
     isp_b.fetch(broker, coordinator, tsa)
     isp_b.corroborate(report["report_id"], isp_b.sync_epoch(coordinator), tsa, broker)
     isp_c.fetch(broker, coordinator, tsa)
+    isp_b.fetch(broker, coordinator, tsa)
     print("Corroborações vistas pelo Campus-C:", isp_c.confidence(report["report_id"]))
 
     # 5. Campus-C acha que o relatório é falso e abre uma disputa
@@ -41,7 +42,10 @@ def main():
 
     # 6. ISP-B é revogado e deixa de conseguir ler relatórios novos
     coordinator.revoke_member("ISP-B")
-    # ... (testar que ISP-B já não consegue publicar nem ler)
+    report2 = dict(report, report_id=new_report_id())
+    isp_a.publish_report(report2, isp_a.sync_epoch(coordinator), tsa, broker, arbiter.pk)
+    print("O ISP-B (revogado) leu:", isp_b.fetch(broker, coordinator, tsa))
+    print("Rejeitados pelo ISP-B:", isp_b.rejected)
 
 
 if __name__ == "__main__":

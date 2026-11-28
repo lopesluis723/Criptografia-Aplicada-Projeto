@@ -2,6 +2,7 @@ import unittest
 
 from src import crypto_utils as cu
 from src.coordinator import Coordinator
+from src.envelope import roster_bytes
 from src.member import Member
 from src.tsa import TSA
 
@@ -20,41 +21,19 @@ class TestCoordinator(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.fc.register_member("ISP-A", self.isp_a.rsa_pk, self.isp_a.sign_pk)
 
-    def test_so_o_membro_abre_a_chave_da_epoca(self):
-        enc = self.fc.get_epoch_key("ISP-A", 0)
-        self.assertEqual(cu.rsa_decrypt(self.isp_a.rsa_sk, enc), self.fc.epoch_keys[0])
-        # outro membro (com outra chave RSA) não consegue abrir
-        outro = Member("ISP-B")
-        with self.assertRaises(ValueError):
-            cu.rsa_decrypt(outro.rsa_sk, enc)
-
-    def test_nao_membro_nao_recebe_chave(self):
-        with self.assertRaises(PermissionError):
-            self.fc.get_epoch_key("Desconhecido", 0)
-
-    def test_revogar_muda_de_epoca_e_de_chave(self):
-        chave_antiga = self.fc.epoch_keys[0]
+    def test_revogar_muda_de_epoca(self):
         self.fc.revoke_member("ISP-A")
         self.assertEqual(self.fc.epoch, 1)
-        self.assertNotEqual(self.fc.epoch_keys[1], chave_antiga)
         self.assertFalse(self.fc.is_active("ISP-A"))
 
-    def test_revogado_nao_recebe_chave_nova(self):
+    def test_revogar_duas_vezes_da_erro(self):
         self.fc.revoke_member("ISP-A")
-        with self.assertRaises(PermissionError):
-            self.fc.get_epoch_key("ISP-A", 1)
+        with self.assertRaises(ValueError):
+            self.fc.revoke_member("ISP-A")
 
-    def test_membro_novo_nao_recebe_epocas_anteriores(self):
-        self.fc.new_epoch()
-        novo = Member("Campus-C")
-        self.fc.register_member("Campus-C", novo.rsa_pk, novo.sign_pk)
-        self.fc.get_epoch_key("Campus-C", 1)          # a atual: sim
-        with self.assertRaises(PermissionError):
-            self.fc.get_epoch_key("Campus-C", 0)      # antes de entrar: não
-
-    def test_epoca_futura_recusada(self):
-        with self.assertRaises(PermissionError):
-            self.fc.get_epoch_key("ISP-A", 5)
+    def test_coordinator_nao_guarda_chaves_de_relatorios(self):
+        # já não há chave do grupo: o Coordinator não tem nada que abra os relatórios
+        self.assertFalse(hasattr(self.fc, "epoch_keys"))
 
     def test_nova_epoca_fica_marcada_na_tsa(self):
         self.assertIsNone(self.fc.epoch_end_serial(0))   # a época 0 ainda está aberta
@@ -102,6 +81,47 @@ class TestCoordinator(unittest.TestCase):
         self.fc.new_epoch()
         self.assertNotEqual(self.fc.blind_pk(0).public_numbers(),
                             self.fc.blind_pk(1).public_numbers())
+
+class TestLista(unittest.TestCase):
+    """A lista assinada dos membros ativos (o Coordinator faz de CA)."""
+
+    def setUp(self):
+        self.fc = Coordinator(TSA())
+        self.isp_a, self.isp_b = Member("ISP-A"), Member("ISP-B")
+        self.fc.register_member("ISP-A", self.isp_a.rsa_pk, self.isp_a.sign_pk)
+        self.fc.register_member("ISP-B", self.isp_b.rsa_pk, self.isp_b.sign_pk)
+
+    def test_lista_tem_os_membros_ativos_e_as_chaves(self):
+        roster = self.fc.get_roster()
+        self.assertEqual(set(roster["members"]), {"ISP-A", "ISP-B"})
+        chave = cu.rsa_public_key_from_bytes(roster["members"]["ISP-A"])
+        # a chave da lista é mesmo a do ISP-A: só ele abre o que for cifrado com ela
+        self.assertEqual(cu.rsa_decrypt(self.isp_a.rsa_sk, cu.rsa_encrypt(chave, b"ola")), b"ola")
+
+    def test_lista_vem_assinada_pelo_coordinator(self):
+        roster = self.fc.get_roster()
+        self.assertTrue(cu.verify(self.fc.ca_pk, roster["signature"], roster_bytes(roster)))
+
+    def test_lista_alterada_e_detetada(self):
+        # um atacante no meio troca a chave do ISP-B pela dele (man-in-the-middle)
+        roster = self.fc.get_roster()
+        _, chave_atacante = cu.new_rsa_keypair()
+        roster["members"]["ISP-B"] = cu.rsa_public_key_bytes(chave_atacante)
+        self.assertFalse(cu.verify(self.fc.ca_pk, roster["signature"], roster_bytes(roster)))
+
+    def test_revogado_sai_da_lista_e_a_versao_sobe(self):
+        antes = self.fc.get_roster()["version"]
+        self.fc.revoke_member("ISP-B")
+        roster = self.fc.get_roster()
+        self.assertEqual(set(roster["members"]), {"ISP-A"})
+        self.assertGreater(roster["version"], antes)
+        self.assertEqual(roster["epoch"], 1)
+
+    def test_membro_novo_entra_na_lista(self):
+        novo = Member("Campus-C")
+        self.fc.register_member("Campus-C", novo.rsa_pk, novo.sign_pk)
+        self.assertIn("Campus-C", self.fc.get_roster()["members"])
+
 
 if __name__ == "__main__":
     unittest.main()

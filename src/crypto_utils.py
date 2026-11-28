@@ -31,7 +31,7 @@ def sha256(data: bytes) -> bytes:
 # Aula 06 (cifra autenticada): confidencialidade + integridade com uma só chave
 
 def new_aes_key() -> bytes:
-    """Chave AES-256 aleatória (usada como chave de grupo de cada época)."""
+    """Chave AES-256 aleatória (a chave de cada relatório)."""
     return AESGCM.generate_key(bit_length=256)
 
 
@@ -62,6 +62,17 @@ def new_rsa_keypair():
 
 
 _OAEP = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None)
+
+
+def rsa_public_key_bytes(public_key) -> bytes:
+    """Chave pública RSA -> bytes (formato DER), para poder ir numa lista ou na rede."""
+    return public_key.public_bytes(serialization.Encoding.DER,
+                                   serialization.PublicFormat.SubjectPublicKeyInfo)
+
+
+def rsa_public_key_from_bytes(data: bytes):
+    """Bytes (DER) -> chave pública RSA."""
+    return serialization.load_der_public_key(data)
 
 
 def rsa_encrypt(public_key, data: bytes) -> bytes:

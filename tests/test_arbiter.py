@@ -88,9 +88,11 @@ class TestDisputa(unittest.TestCase):
         self.assertEqual(self.arbiter.disputes, [])
 
     def test_so_o_arbiter_abre_o_escrow(self):
-        self.publicar(self.isp_a)
+        rid = self.publicar(self.isp_a)
+        self.isp_b.fetch(self.broker, self.fc, self.tsa)
+        chave_do_relatorio = self.isp_b.seen_reports[rid]["key"]
         outro_arbiter = Arbiter()
-        resultado = outro_arbiter.resolve_dispute(1, self.isp_b.epoch_keys[0],
+        resultado = outro_arbiter.resolve_dispute(1, chave_do_relatorio,
                                                   self.broker, self.fc, "falso")
         self.assertIsNone(resultado["member_id"])
 

@@ -11,11 +11,15 @@
 4. **Onde fica o código partilhado (por exemplo, as assinaturas)?**
    → Num **package nosso** que as partes importam. É a pasta `src/`.
 
+5. **O Coordinator pode conseguir ler os relatórios (por ter a chave do grupo)?**
+   → **Não.** Passámos a usar uma chave por relatório, com uma cópia para cada membro ativo (cifra híbrida).
+
+6. **Tem de ser mesmo o Kafka?**
+   → **Não.** O enunciado é ambíguo de propósito. Podem ser programas Python separados. Vamos usar `xmlrpc`.
+
 ## Por perguntar
 
-1. Além do Broker (Kafka), o **Coordinator, a TSA e o Arbiter também têm de ser programas separados**, ou podem ser classes chamadas diretamente pelos membros?
-2. Se forem separados, pode ser com `xmlrpc` (biblioteca padrão do Python) sem TLS, já que toda a segurança está na nossa criptografia?
-3. Podemos usar a biblioteca `kafka-python` (ou a `confluent-kafka`) para falar com o Kafka, além da `cryptography`?
+1. Pode ser com `xmlrpc` (biblioteca padrão do Python) sem TLS, já que toda a segurança está na nossa criptografia?
 
 ## Já decidido pelo grupo
 - Biblioteca de criptografia: a `cryptography` (a das aulas).

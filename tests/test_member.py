@@ -39,28 +39,24 @@ class Base(unittest.TestCase):
 
 
 class TestEntrar(Base):
-    def test_join_regista_e_recebe_chave(self):
+    def test_join_regista_e_recebe_pseudonimo_e_lista(self):
         self.assertTrue(self.fc.is_active("ISP-A"))
-        self.assertEqual(self.isp_a.epoch_keys[0], self.fc.epoch_keys[0])
-
-    def test_membro_ativo_recebe_chave_da_epoca_nova(self):
-        self.fc.new_epoch()
-        self.isp_a.update_epoch_key(self.fc, 1)
-        self.assertEqual(self.isp_a.epoch_keys[1], self.fc.epoch_keys[1])
+        self.assertIn(0, self.isp_a.pseudonyms)
+        self.assertIn("ISP-A", self.isp_a.roster["members"])
 
     def test_sync_epoch_apanha_a_epoca_nova(self):
         self.fc.revoke_member("ISP-B")            # muda para a época 1
         self.assertEqual(self.isp_a.sync_epoch(self.fc), 1)
-        self.assertIn(1, self.isp_a.epoch_keys)
-        with self.assertRaises(PermissionError):  # o revogado não consegue
-            self.isp_b.sync_epoch(self.fc)
+        self.assertIn(1, self.isp_a.pseudonyms)
+        self.assertNotIn("ISP-B", self.isp_a.roster["members"])
 
-    def test_revogado_nao_recebe_chave_nova_mas_fica_com_a_antiga(self):
+    def test_revogado_nao_recebe_pseudonimo_novo_mas_fica_com_o_antigo(self):
         self.fc.revoke_member("ISP-A")
         with self.assertRaises(PermissionError):
-            self.isp_a.update_epoch_key(self.fc, 1)
-        self.assertNotIn(1, self.isp_a.epoch_keys)
-        self.assertIn(0, self.isp_a.epoch_keys)   # a antiga não se lhe pode tirar
+            self.isp_a.sync_epoch(self.fc)
+        self.assertNotIn(1, self.isp_a.pseudonyms)
+        self.assertIn(0, self.isp_a.pseudonyms)   # o antigo não se lhe pode tirar
+                                                  # (é a verificação 2 que o trava)
 
 
 class TestPublicar(Base):
@@ -143,13 +139,13 @@ class TestLer(Base):
     def test_membro_que_reassina_o_tipo_mudado_e_rejeitado(self):
         # um MEMBRO malicioso (tem pseudónimo válido) muda o "type" e volta a
         # assinar com o seu pseudónimo: aí é o AAD do AES-GCM que o apanha
+        leitor = Member("Campus-C")
+        leitor.join(self.fc)              # entra ANTES, para receber uma cópia
         self.publicar()
         env = self.broker.log[0]
         env["type"] = "corroboration"
         self.isp_b._sign_envelope(env, 0)
         env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
-        leitor = Member("Campus-C")
-        leitor.join(self.fc)
         self.assertEqual(self.ler(leitor), [])
         self.assertEqual(leitor.rejected[0][1], "não decifra (alterado ou chave errada)")
 
@@ -163,10 +159,10 @@ class TestLer(Base):
     def test_revogado_nao_le_relatorios_novos(self):
         self.publicar()                # época 0: o ISP-B lê
         self.fc.revoke_member("ISP-B")
-        self.publicar()                # época 1: o ISP-B já não tem a chave
+        self.publicar()                # o ISP-B já não está na lista: sem cópia
         lidas = self.ler()
         self.assertEqual([m["seq"] for m in lidas], [1])
-        self.assertEqual(self.isp_b.rejected[0], (2, "sem chave da época 1"))
+        self.assertEqual(self.isp_b.rejected[0], (2, "sem cópia da chave para nós"))
 
 
     def test_revogado_nao_publica_com_a_chave_antiga(self):
@@ -210,7 +206,11 @@ class TestPseudonimos(Base):
         self.assertEqual(env["pseudonym_pk"], self.isp_a.pseudonyms[0]["pk"])
         pk = cu.public_key_from_bytes(env["pseudonym_pk"])
         self.assertTrue(cu.verify(pk, env["signature"], signed_bytes(env)))
-        self.assertNotIn("ISP-A", json.dumps({k: str(v) for k, v in env.items()}))
+        # os nomes só aparecem nas cópias da chave, e lá estão TODOS os membros
+        # (o autor incluído): não dá para saber qual deles é o autor
+        self.assertEqual(set(env["keys"]), {"ISP-A", "ISP-B"})
+        resto = {k: str(v) for k, v in env.items() if k != "keys"}
+        self.assertNotIn("ISP-A", json.dumps(resto))
 
     def test_autor_guardado_pelo_pseudonimo(self):
         rid = self.publicar()
@@ -282,16 +282,157 @@ class TestEnvelopesMalFormados(Base):
 
     def test_membro_que_cifra_lixo(self):
         # um MEMBRO cifra algo que não é JSON (carimbo, pseudónimo e AES-GCM válidos)
-        key = self.isp_a.epoch_keys[0]
+        self.isp_a.update_roster(self.fc)        # a lista atual (já com o ISP-B)
+        key = cu.new_aes_key()
         header = {"type": "report", "epoch": 0}
         nonce, ct = cu.aes_encrypt(key, b"isto nao e json", aad=envelope_bytes(header))
-        env = {**header, "nonce": nonce, "ciphertext": ct}
+        env = {**header, "keys": self.isp_a._copies_of_key(key), "nonce": nonce, "ciphertext": ct}
         self.isp_a._sign_envelope(env, 0)
         env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
         self.broker.publish(env)
         self.publicar()
         self.assertEqual(len(self.ler()), 1)
         self.assertEqual(self.isp_b.rejected[0], (1, "envelope mal formado"))
+
+
+class TestChavePorRelatorio(Base):
+    """Opção B: cada relatório tem a sua chave, com uma cópia para cada membro."""
+
+    def test_uma_copia_para_cada_membro_ativo(self):
+        self.publicar()
+        self.assertEqual(set(self.broker.get(1)["keys"]), {"ISP-A", "ISP-B"})
+
+    def test_o_coordinator_ja_nao_consegue_ler(self):
+        self.publicar()
+        env = self.broker.get(1)
+        # não há cópia para o Coordinator...
+        self.assertNotIn("Coordinator", env["keys"])
+        # ...e o Coordinator nem sequer tem uma chave que abra relatórios
+        self.assertFalse(hasattr(self.fc, "epoch_keys"))
+        # (quem tenta com uma chave qualquer não consegue)
+        header = {"type": env["type"], "epoch": env["epoch"]}
+        self.assertIsNone(cu.aes_decrypt(cu.new_aes_key(), env["nonce"],
+                                         env["ciphertext"], aad=envelope_bytes(header)))
+
+    def test_cada_relatorio_tem_uma_chave_diferente(self):
+        r1, r2 = self.publicar(), self.publicar()
+        self.ler()
+        self.assertNotEqual(self.isp_b.seen_reports[r1]["key"], self.isp_b.seen_reports[r2]["key"])
+
+    def test_membro_novo_le_os_relatorios_seguintes(self):
+        self.publicar()                          # antes de o Campus-C entrar
+        novo = Member("Campus-C")
+        novo.join(self.fc)
+        self.publicar()                          # depois: já tem cópia
+        lidas = self.ler(novo)
+        self.assertEqual([m["seq"] for m in lidas], [2])
+        self.assertEqual(novo.rejected[0], (1, "sem cópia da chave para nós"))
+
+    def test_trocar_uma_copia_da_chave_e_detetado(self):
+        # um atacante troca a cópia do ISP-B: a assinatura do pseudónimo apanha
+        self.publicar()
+        env = self.broker.log[0]
+        env["keys"]["ISP-B"] = cu.rsa_encrypt(self.isp_b.rsa_pk, cu.new_aes_key())
+        env["timestamp"] = self.tsa.timestamp(envelope_hash(env))
+        self.assertEqual(self.ler(), [])
+        self.assertEqual(self.isp_b.rejected[0][1], "assinatura do pseudónimo inválida")
+
+    def test_lista_dos_membros_antiga_e_rejeitada(self):
+        antiga = self.fc.get_roster()            # ainda com o ISP-B
+        self.fc.revoke_member("ISP-B")
+        self.isp_a.update_roster(self.fc)        # o ISP-A já tem a versão nova
+        # um atacante reenvia a lista antiga (assinatura verdadeira, versão velha)
+        self.fc.get_roster = lambda: antiga
+        with self.assertRaises(ValueError):
+            self.isp_a.update_roster(self.fc)
+
+
+class TestCorroboracoes(Base):
+    """Fase 5: "eu também vi isto", anónimo, uma vez por membro, nunca o próprio."""
+
+    def setUp(self):
+        super().setUp()
+        self.campus_c = Member("Campus-C")
+        self.campus_c.join(self.fc)
+        self.rid = self.publicar()                    # o ISP-A publica
+        self.ler(self.isp_b)                          # os outros leem
+        self.ler(self.campus_c)
+
+    def corroborar(self, membro):
+        return membro.corroborate(self.rid, membro.sync_epoch(self.fc), self.tsa, self.broker)
+
+    def corroborar_a_mao(self, membro, rid=None, epoch=None):
+        # um membro MALICIOSO que não usa o corroborate (salta as verificações locais)
+        epoch = membro.sync_epoch(self.fc) if epoch is None else epoch
+        content = {"report_id": rid or self.rid, "corroboration_id": new_report_id()}
+        membro._send("corroboration", content, epoch, self.tsa, self.broker)
+
+    def test_corroboracao_conta(self):
+        self.corroborar(self.isp_b)
+        self.corroborar(self.campus_c)
+        self.ler(self.isp_a)
+        self.assertEqual(self.isp_a.confidence(self.rid), 2)
+
+    def test_sem_corroboracoes_a_confianca_e_zero(self):
+        self.assertEqual(self.isp_b.confidence(self.rid), 0)
+
+    def test_nao_se_corrobora_o_proprio_relatorio(self):
+        self.ler(self.isp_a)
+        with self.assertRaises(ValueError):
+            self.corroborar(self.isp_a)
+
+    def test_nao_se_corrobora_duas_vezes(self):
+        self.corroborar(self.isp_b)
+        with self.assertRaises(ValueError):
+            self.corroborar(self.isp_b)
+
+    def test_nao_se_corrobora_o_que_nao_se_leu(self):
+        with self.assertRaises(KeyError):
+            self.isp_b.corroborate(new_report_id(), 0, self.tsa, self.broker)
+
+    def test_ataque_corroboracao_duplicada(self):
+        self.corroborar(self.isp_b)
+        self.corroborar_a_mao(self.isp_b)             # outra vez, à mão
+        self.ler(self.campus_c)
+        self.assertEqual(self.campus_c.confidence(self.rid), 1)
+        self.assertEqual(self.campus_c.rejected[-1][1], "corroboração duplicada")
+
+    def test_ataque_autocorroboracao(self):
+        self.corroborar_a_mao(self.isp_a)             # o autor corrobora-se a si próprio
+        self.ler(self.campus_c)
+        self.assertEqual(self.campus_c.confidence(self.rid), 0)
+        self.assertEqual(self.campus_c.rejected[-1][1], "autocorroboração")
+
+    def test_ataque_corroborar_relatorio_que_nao_existe(self):
+        self.corroborar_a_mao(self.isp_b, rid=new_report_id())
+        self.ler(self.campus_c)
+        self.assertEqual(self.campus_c.rejected[-1][1], "corroboração de um relatório desconhecido")
+
+    def test_ataque_corroborar_outra_vez_noutra_epoca(self):
+        # numa época nova o ISP-B tem outro pseudónimo: se contasse, valia por dois
+        self.corroborar(self.isp_b)
+        self.fc.new_epoch()
+        with self.assertRaises(ValueError):           # o corroborate normal recusa
+            self.corroborar(self.isp_b)
+        self.corroborar_a_mao(self.isp_b)             # à mão, com o pseudónimo novo
+        self.ler(self.campus_c)
+        self.assertEqual(self.campus_c.confidence(self.rid), 1)
+        self.assertEqual(self.campus_c.rejected[-1][1], "corroboração de outra época")
+
+    def test_quem_corrobora_nunca_e_revelado(self):
+        self.corroborar(self.isp_b)
+        env = self.broker.get(2)
+        self.assertEqual(env["type"], "corroboration")
+        # não há escrow: o Arbiter nem aceita disputar uma corroboração
+        with self.assertRaises(ValueError):
+            self.arbiter.resolve_dispute(2, cu.new_aes_key(), self.broker, self.fc, "?")
+        # e o envelope não leva nenhum escrow
+        self.assertNotIn("identity_escrow", json.dumps({k: str(v) for k, v in env.items()}))
+
+    def test_revogado_nao_corrobora(self):
+        self.fc.revoke_member("ISP-B")
+        with self.assertRaises(PermissionError):
+            self.corroborar(self.isp_b)
 
 
 if __name__ == "__main__":

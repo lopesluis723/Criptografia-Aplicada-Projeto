@@ -54,3 +54,9 @@ def report_hash(report: dict) -> bytes:
     """
     texto = json.dumps(report, sort_keys=True, separators=(",", ":"))
     return cu.sha256(texto.encode())
+
+
+def roster_bytes(roster: dict) -> bytes:
+    """O que o Coordinator assina na lista dos membros: tudo menos a própria assinatura."""
+    sem_assinatura = {chave: v for chave, v in roster.items() if chave != "signature"}
+    return envelope_bytes(sem_assinatura)

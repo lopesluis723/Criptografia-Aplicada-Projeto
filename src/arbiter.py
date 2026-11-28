@@ -16,16 +16,17 @@ class Arbiter:
         self.sk, self.pk = cu.new_rsa_keypair()
         self.disputes = []  # histórico: (report_id, motivo, resultado)
 
-    def resolve_dispute(self, seq: int, epoch_key: bytes, broker, coordinator, reason: str) -> dict:
+    def resolve_dispute(self, seq: int, report_key: bytes, broker, coordinator, reason: str) -> dict:
         """Revela o autor de UM relatório.
 
         seq       -> número do envelope em disputa no Broker
-        epoch_key -> chave do grupo da época do envelope, entregue por quem abre a
-                     disputa (o Arbiter não é membro, não tem as chaves do grupo)
+        report_key -> chave DESTE relatório, entregue por quem abre a disputa
+                      (o Arbiter não é membro, não tem cópia; e com ela só
+                       consegue abrir este relatório, não os outros)
 
         1. ir buscar o envelope ao Broker (broker.get(seq)), em vez de confiar no
            conteúdo que o queixoso diz que lá está
-        2. decifrar o envelope com epoch_key -> relatório + identity_escrow
+        2. decifrar o envelope com report_key -> relatório + identity_escrow
         3. decifrar identity_escrow com self.sk (cu.hybrid_decrypt)
            -> member_id + assinatura feita com a chave de IDENTIDADE do autor
         4. verificar essa assinatura sobre sha256(relatório) com
@@ -40,13 +41,13 @@ class Arbiter:
         if envelope["type"] != "report":
             raise ValueError(f"o envelope n.º {seq} não é um relatório")
 
-        # 2. decifrar com a chave da época (o cabeçalho é o AAD, como no membro)
+        # 2. decifrar com a chave do relatório (o cabeçalho é o AAD, como no membro)
         header = {"type": envelope["type"], "epoch": envelope["epoch"]}
-        plaintext = cu.aes_decrypt(epoch_key, envelope["nonce"], envelope["ciphertext"],
+        plaintext = cu.aes_decrypt(report_key, envelope["nonce"], envelope["ciphertext"],
                                    aad=envelope_bytes(header))
         if plaintext is None:
             # a culpa é de quem abriu a disputa (chave errada), não do autor
-            raise ValueError("a chave da época não abre este envelope")
+            raise ValueError("a chave dada não abre este envelope")
         content = json.loads(plaintext)
         report = content["report"]
 

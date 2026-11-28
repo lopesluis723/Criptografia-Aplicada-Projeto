@@ -12,28 +12,27 @@ Operadores de rede partilham relatórios de incidentes (DDoS, scanning, botnets,
 
 ## Estrutura
 ```
-main.py               demonstração do fluxo completo (funciona no fim da fase 5)
+main.py               demonstração do fluxo completo
 src/                  o nosso package (importado por todas as partes)
   crypto_utils.py     funções criptográficas (cryptography)            ✅ feito
   report.py           validação do JSON do relatório                    ✅ feito
   envelope.py         hash do envelope (o que a TSA carimba)            ✅ feito
-  broker.py           guarda e distribui envelopes (vai ser o Kafka)    ✅ feito
+  broker.py           guarda e distribui envelopes (vai ser um servidor)  ✅ feito
   tsa.py              timestamps                                        ✅ feito
-  coordinator.py      registo, revogação, épocas                        ✅ feito
+  coordinator.py      registo, revogação, épocas, lista assinada        ✅ feito
                       pseudónimos (assinatura cega)                     ✅ feito
   member.py           entrar, publicar e ler cifrado, pseudónimo,       ✅ feito
                       escrow, disputas
-                      corroborar                                        ⬜ fase 5
+                      corroborar                                        ✅ feito
   arbiter.py          resolve disputas                                  ✅ feito
-tests/                testes unitários e de ataque (93 a passar)
+tests/                testes unitários e de ataque (111 a passar)
 examples/             relatório de exemplo do enunciado
 docs/                 desenho e perguntas ao professor
 ```
-Os métodos por fazer têm `raise NotImplementedError` e um comentário a explicar os passos.
 
 ## Como correr
 ```bash
 pip install -r requirements.txt
 python3 -m unittest discover -s tests -t . -v   # testes (na pasta principal)
-python3 main.py                                  # demo (funciona no fim da fase 5)
+python3 main.py                                  # demo
 ```
