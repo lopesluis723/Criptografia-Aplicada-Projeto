@@ -37,9 +37,18 @@ class TSA:
 
     def verify_token(self, token: dict, data_hash: bytes) -> bool:
         """Verifica a assinatura do token e que o hash corresponde aos dados."""
-        # 1. o carimbo é DESTES dados? (senão alguém reaproveitou um carimbo)
-        if token["hash"] != data_hash.hex():
-            return False
-        # 2. o carimbo foi mesmo feito pela TSA e ninguém o alterou?
-        data = self._token_bytes(token["hash"], token["time"], token["serial"])
-        return cu.verify(self.pk, token["signature"], data)
+        return verify_token_with_pk(self.pk, token, data_hash)
+
+
+def verify_token_with_pk(tsa_pk, token: dict, data_hash: bytes) -> bool:
+    """O mesmo, mas só com a chave PÚBLICA da TSA.
+
+    É o que os membros usam quando a TSA é outro programa: verificam os
+    carimbos sozinhos, sem perguntar à TSA.
+    """
+    # 1. o carimbo é DESTES dados? (senão alguém reaproveitou um carimbo)
+    if token["hash"] != data_hash.hex():
+        return False
+    # 2. o carimbo foi mesmo feito pela TSA e ninguém o alterou?
+    data = TSA._token_bytes(token["hash"], token["time"], token["serial"])
+    return cu.verify(tsa_pk, token["signature"], data)

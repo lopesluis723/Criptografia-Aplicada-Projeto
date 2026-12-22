@@ -3,7 +3,7 @@
 Este ficheiro tem **tudo o que é preciso saber para continuar o trabalho**: o enunciado, o que o professor disse, as decisões do grupo, o desenho criptográfico, o estado do código e o que falta.
 Para continuar com o Claude, basta enviar-lhe este ficheiro, o zip do repositório e o PDF do enunciado.
 
-Última atualização: 26 nov 2026. Fases 2 a 5 concluídas (a lógica toda está feita), com a confidencialidade numa chave por relatório (o Coordinator já não consegue ler). 111 testes a passar. Falta separar em programas, a CLI e o relatório.
+Última atualização: 22 dez 2026. Toda a lógica está feita e cada entidade já corre num programa separado (XML-RPC), com comandos no terminal. 113 testes a passar. O `ataques.py` mostra 22 ataques travados. Faltam os prints e o relatório.
 
 ---
 
@@ -174,11 +174,12 @@ Cada envelope rejeitado fica em `member.rejected` como `(seq, motivo)`. É útil
 | `src/member.py`: `corroborate`, `confidence` e as verificações das corroborações no `fetch` | ✅ |
 | `src/arbiter.py`: `resolve_dispute` | ✅ |
 | `main.py`: a demo do fluxo completo (publicar, ler, corroborar, disputa, revogação) | ✅ |
-| Programas separados (`xmlrpc`) | ⬜ |
-| Interface CLI | ⬜ |
+| Programas separados (`xmlrpc`): `servidor_broker.py`, `servidor_tsa.py`, `servidor_coordinator.py`, `servidor_arbiter.py`, `membro.py` (a CLI) e `src/rede.py` | ✅ |
+| Interface CLI (os comandos do `membro.py` e do Coordinator) | ✅ |
+| `ataques.py`: 22 ataques mostrados em português, todos travados | ✅ |
 | Relatório | ⬜ |
 
-**Testes:** 111 a passar, em `test_crypto_utils`, `test_report`, `test_envelope`, `test_broker`, `test_tsa`, `test_coordinator`, `test_member` e `test_arbiter`.
+**Testes:** 113 a passar, em `test_crypto_utils`, `test_report`, `test_envelope`, `test_broker`, `test_tsa`, `test_coordinator`, `test_member` e `test_arbiter`.
 
 Correr os testes **na pasta principal**:
 ```bash
@@ -209,11 +210,8 @@ python3 -m unittest discover -s tests -t . -v
 1. ~~Fase 4: pseudónimos e accountability~~ ✅ (feita a 17 nov)
 2. ~~Confidencialidade sem o Coordinator ler (chave por relatório)~~ ✅ (26 nov)
 3. ~~Fase 5: corroborações~~ ✅ (26 nov)
-4. **Programas separados** ⬅️ a seguir
-   - O Broker, o Coordinator, a TSA e o Arbiter como servidores `xmlrpc` (cada um uma "casca" à volta da sua classe) e cada membro como um programa.
-   - Os bytes e os números grandes (certificados cegos) passam a texto para irem pela rede.
-   - A verificação dos carimbos passa a ser feita com a **chave pública da TSA**, do lado do membro.
-5. **Interface CLI e prints** dos testes de ataque e da demo.
+4. ~~Programas separados e CLI~~ ✅ (22 dez). Cada entidade é um programa (`servidor_*.py`, `membro.py`). O `src/rede.py` tem "representantes" (`CoordinatorRemoto`, `BrokerRemoto`, `TSARemota`, `ArbiterRemoto`) com os mesmos métodos das classes, por isso o `Member` e o `Arbiter` não mudaram. Os dados vão como texto JSON (bytes em hex). Os carimbos verificam-se com a chave pública da TSA, do lado do membro (`verify_token_with_pk`). Os servidores escrevem o que veem (o Broker mostra o IP de quem publica: bom para a secção do IP).
+5. ~~`ataques.py`~~ ✅ (22 dez). **Prints** do `ataques.py` e da demo em vários terminais. ⬅️ a seguir
 6. **O relatório**: um subcapítulo por requisito (mecanismo, justificação e alternativa), a unlinkability, o IP, os testes e as limitações.
 
 ## 8. Como o Luís prefere trabalhar com o Claude
